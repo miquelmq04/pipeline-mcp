@@ -4,9 +4,9 @@ import unittest
 class PaqueteTest(unittest.TestCase):
     def test_importa_paquetes(self):
         import pipeline_mcp
-        import pipeline_mcp.logica
+        import pipeline_mcp.core
 
-        self.assertIsNotNone(pipeline_mcp.logica)
+        self.assertIsNotNone(pipeline_mcp.core)
 
     def test_version_definida(self):
         import pipeline_mcp
@@ -15,7 +15,7 @@ class PaqueteTest(unittest.TestCase):
 
     def test_protocolo_usa_version_del_paquete(self):
         import pipeline_mcp
-        from pipeline_mcp.mcp.protocolo import VERSION_SERVIDOR
+        from pipeline_mcp.mcp.protocol import VERSION_SERVIDOR
 
         self.assertEqual(VERSION_SERVIDOR, pipeline_mcp.__version__)
 

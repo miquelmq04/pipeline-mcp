@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pipeline_mcp.logica.configuracion import (
+from pipeline_mcp.core.config import (
     detectar_orden_tests,
     escribir_archivos,
     existe_claude_md,

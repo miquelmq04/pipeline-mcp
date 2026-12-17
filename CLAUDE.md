@@ -65,7 +65,7 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
   sitio.
 - Nunca se sugiere la variable ANTHROPIC_API_KEY (para Anthropic se usa PIPELINE_ANTHROPIC_KEY).
 - `planificar` siempre con `--plan-only`; nunca `--yes`, `--pr`, push ni merge.
-- Mensajes, código y comentarios en español.
+- **Idioma: inglés.** El proyecto se está traduciendo del español al inglés: todo lo nuevo o modificado (nombres de herramientas, funciones, variables, mensajes, descripciones, comentarios, docstrings, tests y documentación) va en inglés. Los nombres de archivo ya están en inglés (`pipeline_mcp/core/`, `pipeline_mcp/mcp/tools_*.py`, `tests/test_*.py`).
 - Cada funcionalidad nueva lleva sus tests en `tests/`. Los tests del servidor hablan con
   él por stdin/stdout como lo haría un cliente MCP.
 

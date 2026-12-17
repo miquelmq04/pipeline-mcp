@@ -9,7 +9,7 @@ class TestReadme(unittest.TestCase):
         self.texto = (RAIZ / "README.md").read_text(encoding="utf-8")
 
     def test_contiene_herramientas(self):
-        from pipeline_mcp.mcp.herramientas import todas
+        from pipeline_mcp.mcp.tools import todas
 
         for h in todas():
             with self.subTest(herramienta=h.nombre):

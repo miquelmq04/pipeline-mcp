@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pipeline_mcp.logica.ejecucion import (
+from pipeline_mcp.core.execution import (
     Proceso,
     cambios_pendientes,
     commit_configuracion,
@@ -21,7 +21,7 @@ from pipeline_mcp.logica.ejecucion import (
     orden_run,
 )
 
-FALSO = str(Path(__file__).resolve().parent / "orquestrador_falso.py")
+FALSO = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
 
 
 def _repo_git() -> tempfile.TemporaryDirectory:

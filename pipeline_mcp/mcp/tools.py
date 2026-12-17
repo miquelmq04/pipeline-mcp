@@ -1,5 +1,5 @@
-from pipeline_mcp.mcp import herramientas_repo, herramientas_claves, herramientas_procesos
-from pipeline_mcp.mcp.protocolo import Herramienta
+from pipeline_mcp.mcp import tools_repo, tools_keys, tools_runs
+from pipeline_mcp.mcp.protocol import Herramienta
 
 NOMBRES = (
     "comprobar_requisitos",
@@ -22,9 +22,9 @@ NOMBRES = (
 
 def todas() -> list[Herramienta]:
     lista = [
-        *herramientas_repo.HERRAMIENTAS,
-        *herramientas_claves.HERRAMIENTAS,
-        *herramientas_procesos.HERRAMIENTAS,
+        *tools_repo.HERRAMIENTAS,
+        *tools_keys.HERRAMIENTAS,
+        *tools_runs.HERRAMIENTAS,
     ]
     nombres = [h.nombre for h in lista]
     if len(set(nombres)) != len(nombres):

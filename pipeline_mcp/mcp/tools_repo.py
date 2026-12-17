@@ -3,18 +3,18 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from pipeline_mcp.logica import configuracion, modelos, requisitos
-from pipeline_mcp.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.core import config, models, requirements
+from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
 
 
 def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
     repo = str(argumentos["repo"])
-    comprobaciones = requisitos.comprobar_requisitos(repo)
-    correcto = requisitos.todo_correcto(comprobaciones)
+    comprobaciones = requirements.comprobar_requisitos(repo)
+    correcto = requirements.todo_correcto(comprobaciones)
     return {
         "todo_correcto": correcto,
-        "raiz": requisitos.obtener_raiz_repo(repo) if correcto else "",
+        "raiz": requirements.obtener_raiz_repo(repo) if correcto else "",
         "comprobaciones": [
             {"nombre": x.nombre, "ok": x.ok, "detalle": x.detalle}
             for x in comprobaciones
@@ -24,12 +24,12 @@ def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
 
 def herramienta_crear_commit_inicial(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    comprobacion_git = requisitos.comprobar_repo_git(repo)
+    comprobacion_git = requirements.comprobar_repo_git(repo)
     if not comprobacion_git.ok:
         raise ErrorHerramienta(comprobacion_git.detalle)
-    if requisitos.comprobar_primer_commit(repo).ok:
+    if requirements.comprobar_primer_commit(repo).ok:
         return {"creado": False, "mensaje": "El repositorio ya tiene commits."}
-    ok, mensaje = requisitos.crear_commit_inicial(repo)
+    ok, mensaje = requirements.crear_commit_inicial(repo)
     if not ok:
         raise ErrorHerramienta(mensaje)
     return {"creado": True, "mensaje": mensaje}
@@ -68,7 +68,7 @@ def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
 
 def herramienta_detectar_tests(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    orden = configuracion.detectar_orden_tests(repo)
+    orden = config.detectar_orden_tests(repo)
     return {"test_command": orden, "encontrado": bool(orden)}
 
 
@@ -79,20 +79,20 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
     if not isinstance(planner, dict) or not isinstance(executor, dict):
         raise ErrorHerramienta("planner y executor deben ser objetos.")
     for nombre, cfg in (("planner", planner), ("executor", executor)):
-        errores = modelos.validar_config(cfg)
+        errores = models.validar_config(cfg)
         if errores:
             raise ErrorHerramienta(nombre + ": " + " ".join(errores))
     test_command = str(argumentos.get("test_command") or "")
-    budget = configuracion.leer_numero(
+    budget = config.leer_numero(
         str(argumentos.get("budget_usd", 3.0)), minimo_exclusivo=True
     )
     if budget is None:
         raise ErrorHerramienta("budget_usd debe ser un número mayor que 0.")
-    precios = argumentos.get("precios") or configuracion.precios_por_defecto()
+    precios = argumentos.get("precios") or config.precios_por_defecto()
     context_files = argumentos.get("context_files")
     sobrescribir = argumentos.get("sobrescribir") is True
     try:
-        datos = configuracion.generar_pipeline(
+        datos = config.generar_pipeline(
             test_command, planner, executor, precios, budget, context_files
         )
     except (TypeError, ValueError, AttributeError):
@@ -101,10 +101,10 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
         )
     nombre = str(argumentos.get("nombre_proyecto") or Path(repo).name)
     try:
-        escritos = configuracion.escribir_archivos(
+        escritos = config.escribir_archivos(
             repo,
-            configuracion.pipeline_a_texto(datos),
-            configuracion.plantilla_claude_md(nombre, test_command),
+            config.pipeline_a_texto(datos),
+            config.plantilla_claude_md(nombre, test_command),
             sobrescribir,
         )
     except FileExistsError:
@@ -113,8 +113,8 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
         )
     return {
         "escritos": [Path(e).name for e in escritos],
-        "variables_necesarias": modelos.variables_necesarias(planner, executor),
-        "usa_suscripcion": modelos.usa_suscripcion(planner, executor),
+        "variables_necesarias": models.variables_necesarias(planner, executor),
+        "usa_suscripcion": models.usa_suscripcion(planner, executor),
     }
 
 

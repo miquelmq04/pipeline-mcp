@@ -3,9 +3,9 @@ import os
 import sys
 
 from pipeline_mcp import __version__
-from pipeline_mcp.mcp.comun import VARIABLE_ORQUESTRADOR
-from pipeline_mcp.mcp.herramientas import todas
-from pipeline_mcp.mcp.protocolo import servir
+from pipeline_mcp.mcp.common import VARIABLE_ORQUESTRADOR
+from pipeline_mcp.mcp.tools import todas
+from pipeline_mcp.mcp.protocol import servir
 
 DESCRIPCION = (
     "Servidor MCP del pipeline directora + ejecutora. Ofrece a tu agente "

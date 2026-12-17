@@ -3,14 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pipeline_mcp.mcp.comun import (
+from pipeline_mcp.mcp.common import (
     PROPIEDAD_REPO,
     VARIABLE_ORQUESTRADOR,
     esquema,
     resolver_orquestrador,
     ruta_repo,
 )
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ErrorHerramienta
 
 
 class TestComun(unittest.TestCase):

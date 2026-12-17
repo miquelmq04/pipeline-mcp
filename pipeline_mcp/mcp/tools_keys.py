@@ -3,10 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from pipeline_mcp.logica import entorno, modelos
-from pipeline_mcp.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
-from pipeline_mcp.mcp.dialogo_clave import CANCELADA, GUARDADA, validar_variable
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.core import environment, models
+from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.key_dialog import CANCELADA, GUARDADA, validar_variable
+from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
 
 RAIZ_PROYECTO = str(Path(__file__).resolve().parents[2])
 TIEMPO_DIALOGO = 600
@@ -36,9 +36,9 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
             raise ErrorHerramienta(
                 "No hay pipeline.json en el repositorio: escribe antes la configuración o pasa «variables»."
             )
-        variables = modelos.variables_necesarias(*configs)
-    estados = entorno.estado_variables(variables, repo)
-    aviso = entorno.aviso_anthropic(modelos.usa_suscripcion(*configs)) if configs else ""
+        variables = models.variables_necesarias(*configs)
+    estados = environment.estado_variables(variables, repo)
+    aviso = environment.aviso_anthropic(models.usa_suscripcion(*configs)) if configs else ""
     return {
         "variables": [
             {
@@ -50,15 +50,15 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
             for e in estados
         ],
         "todas_definidas": all(e.definida for e in estados),
-        "env_ignorado": entorno.env_ignorado(repo),
+        "env_ignorado": environment.env_ignorado(repo),
         "aviso": aviso,
     }
 
 
 def herramienta_preparar_env(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    anadido = entorno.anadir_env_a_gitignore(repo)
-    return {"anadido": anadido, "env_ignorado": entorno.env_ignorado(repo)}
+    anadido = environment.anadir_env_a_gitignore(repo)
+    return {"anadido": anadido, "env_ignorado": environment.env_ignorado(repo)}
 
 
 def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
@@ -66,7 +66,7 @@ def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
         [
             sys.executable,
             "-m",
-            "pipeline_mcp.mcp.dialogo_clave",
+            "pipeline_mcp.mcp.key_dialog",
             "--repo",
             repo,
             "--variable",

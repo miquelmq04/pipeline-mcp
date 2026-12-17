@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
 
-from pipeline_mcp.logica.diagnostico import cargar_ajustes
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta
+from pipeline_mcp.core.diagnostics import cargar_ajustes
+from pipeline_mcp.mcp.protocol import ErrorHerramienta
 
 VARIABLE_ORQUESTRADOR = "PIPELINE_ORQUESTRADOR"
 CLAVE_AJUSTES_ORQUESTRADOR = "ruta_orquestador"

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-FALSO = str(RAIZ / "tests" / "orquestrador_falso.py")
+FALSO = str(RAIZ / "tests" / "fake_orchestrator.py")
 
 EXECUTOR_DEEPSEEK = {
     "provider": "openai_compat",

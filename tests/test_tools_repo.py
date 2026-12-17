@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from pipeline_mcp.mcp.herramientas_repo import (
+from pipeline_mcp.mcp.tools_repo import (
     HERRAMIENTAS,
     herramienta_comprobar_requisitos,
     herramienta_comprobar_sesion_claude,
@@ -14,7 +14,7 @@ from pipeline_mcp.mcp.herramientas_repo import (
     herramienta_detectar_tests,
     herramienta_escribir_configuracion,
 )
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ErrorHerramienta
 
 
 @contextmanager
@@ -79,8 +79,8 @@ class TestHerramientasRepo(unittest.TestCase):
     def test_comprobar_sesion_claude(self):
         salida = '{"loggedIn": true, "authMethod": "claude.ai", "email": "persona@example.com", "orgName": "Org"}'
         with patch(
-            "pipeline_mcp.mcp.herramientas_repo.shutil.which", return_value="C:/claude.exe"
-        ), patch("pipeline_mcp.mcp.herramientas_repo.subprocess.run") as ejecutar:
+            "pipeline_mcp.mcp.tools_repo.shutil.which", return_value="C:/claude.exe"
+        ), patch("pipeline_mcp.mcp.tools_repo.subprocess.run") as ejecutar:
             ejecutar.return_value = subprocess.CompletedProcess(
                 [], 0, stdout=salida, stderr=""
             )
@@ -95,14 +95,14 @@ class TestHerramientasRepo(unittest.TestCase):
         self.assertFalse(kwargs.get("shell", False))
 
     def test_comprobar_sesion_claude_casos_sin_sesion(self):
-        with patch("pipeline_mcp.mcp.herramientas_repo.shutil.which", return_value=None):
+        with patch("pipeline_mcp.mcp.tools_repo.shutil.which", return_value=None):
             self.assertEqual(
                 herramienta_comprobar_sesion_claude({}),
                 {"instalado": False, "sesion_iniciada": False, "metodo": None},
             )
         with patch(
-            "pipeline_mcp.mcp.herramientas_repo.shutil.which", return_value="C:/claude.exe"
-        ), patch("pipeline_mcp.mcp.herramientas_repo.subprocess.run") as ejecutar:
+            "pipeline_mcp.mcp.tools_repo.shutil.which", return_value="C:/claude.exe"
+        ), patch("pipeline_mcp.mcp.tools_repo.subprocess.run") as ejecutar:
             ejecutar.return_value = subprocess.CompletedProcess(
                 [], 0, stdout="no es json", stderr=""
             )
@@ -111,8 +111,8 @@ class TestHerramientasRepo(unittest.TestCase):
                 {"instalado": True, "sesion_iniciada": False, "metodo": None},
             )
         with patch(
-            "pipeline_mcp.mcp.herramientas_repo.shutil.which", return_value="C:/claude.exe"
-        ), patch("pipeline_mcp.mcp.herramientas_repo.subprocess.run") as ejecutar:
+            "pipeline_mcp.mcp.tools_repo.shutil.which", return_value="C:/claude.exe"
+        ), patch("pipeline_mcp.mcp.tools_repo.subprocess.run") as ejecutar:
             ejecutar.return_value = subprocess.CompletedProcess(
                 [], 0, stdout='{"loggedIn": false, "authMethod": "claude.ai"}', stderr=""
             )

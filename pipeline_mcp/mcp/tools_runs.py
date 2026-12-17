@@ -8,16 +8,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_mcp.logica import ejecucion
-from pipeline_mcp.logica.diagnostico import ejecutar_doctor
-from pipeline_mcp.mcp.comun import (
+from pipeline_mcp.core import execution
+from pipeline_mcp.core.diagnostics import ejecutar_doctor
+from pipeline_mcp.mcp.common import (
     PROPIEDAD_ORQUESTRADOR,
     PROPIEDAD_REPO,
     esquema,
     resolver_orquestrador,
     ruta_repo,
 )
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
 
 _RE_RUN_ID = re.compile(r"^[0-9A-Za-z_-]+$")
 
@@ -95,7 +95,7 @@ def herramienta_planificar(argumentos: dict) -> dict:
         raise ErrorHerramienta("La petición está vacía.")
     orquestrador = resolver_orquestrador(argumentos)
     proceso = lanzar(
-        ejecucion.orden_run(orquestrador, repo, peticion),
+        execution.orden_run(orquestrador, repo, peticion),
         repo,
         "planificar",
     )
@@ -118,7 +118,7 @@ def herramienta_ejecutar(argumentos: dict) -> dict:
         )
     orquestrador = resolver_orquestrador(argumentos)
     proceso = lanzar(
-        ejecucion.orden_execute(orquestrador, repo, run_id),
+        execution.orden_execute(orquestrador, repo, run_id),
         repo,
         "ejecutar",
         run_id,
@@ -154,7 +154,7 @@ def herramienta_estado_proceso(argumentos: dict) -> dict:
     except OSError:
         texto = ""
 
-    run_id = ejecucion.extraer_run_id(texto) or proceso.run_id
+    run_id = execution.extraer_run_id(texto) or proceso.run_id
     return {
         "proceso": proceso.id,
         "tipo": proceso.tipo,
@@ -192,7 +192,7 @@ def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
                 "pendientes": e.pendientes,
                 "resumen": e.resumen,
             }
-            for e in ejecucion.listar_ejecuciones(repo)
+            for e in execution.listar_ejecuciones(repo)
         ]
     }
 
@@ -200,7 +200,7 @@ def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
 def herramienta_leer_plan(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     run_id = _run_id(argumentos)
-    texto = ejecucion.leer_archivo_ejecucion(repo, run_id, "issues.md")
+    texto = execution.leer_archivo_ejecucion(repo, run_id, "issues.md")
     if texto is None:
         raise ErrorHerramienta(
             f"La ejecución {run_id} no tiene plan (issues.md)."
@@ -211,7 +211,7 @@ def herramienta_leer_plan(argumentos: dict) -> dict:
 def herramienta_leer_informe(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     run_id = _run_id(argumentos)
-    texto = ejecucion.leer_archivo_ejecucion(repo, run_id, "report.md")
+    texto = execution.leer_archivo_ejecucion(repo, run_id, "report.md")
     if texto is None:
         raise ErrorHerramienta(
             f"La ejecución {run_id} todavía no tiene informe (report.md): "

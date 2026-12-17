@@ -2,7 +2,7 @@
 
 import unittest
 
-from pipeline_mcp.logica.modelos import (
+from pipeline_mcp.core.models import (
     ACCESO_ANTHROPIC,
     ACCESO_CLI,
     ACCESO_OPENAI,
@@ -21,9 +21,9 @@ from pipeline_mcp.logica.modelos import (
 )
 
 try:
-    from pipeline_mcp.logica.estado import EstadoAsistente
+    from pipeline_mcp.core.state import EstadoAsistente
 except ImportError:  # pragma: no cover
-    from pipeline_mcp.logica import EstadoAsistente
+    from pipeline_mcp.core import EstadoAsistente
 
 
 class TestConstantes(unittest.TestCase):

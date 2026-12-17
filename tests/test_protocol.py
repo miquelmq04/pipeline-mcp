@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from pipeline_mcp.mcp.protocolo import (
+from pipeline_mcp.mcp.protocol import (
     ErrorHerramienta,
     Herramienta,
     NOMBRE_SERVIDOR,

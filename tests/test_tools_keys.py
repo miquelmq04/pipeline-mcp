@@ -6,14 +6,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from pipeline_mcp.mcp.herramientas_claves import (
+from pipeline_mcp.mcp.tools_keys import (
     HERRAMIENTAS,
     herramienta_estado_claves,
     herramienta_pedir_clave,
     herramienta_preparar_env,
     lanzar_dialogo,
 )
-from pipeline_mcp.mcp.protocolo import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ErrorHerramienta
 
 
 def _esquema_de(herramienta) -> dict:
@@ -77,7 +77,7 @@ class TestHerramientasClaves(unittest.TestCase):
     def test_pedir_clave_estados(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
-                "pipeline_mcp.mcp.herramientas_claves.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
                 return_value=subprocess.CompletedProcess([], 0, "", ""),
             ) as mock:
                 resultado = herramienta_pedir_clave(
@@ -89,7 +89,7 @@ class TestHerramientasClaves(unittest.TestCase):
                     Path(mock.call_args[0][0]).resolve(), Path(tmp).resolve()
                 )
             with patch(
-                "pipeline_mcp.mcp.herramientas_claves.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
                 return_value=subprocess.CompletedProcess([], 1, "", ""),
             ):
                 resultado = herramienta_pedir_clave(
@@ -98,7 +98,7 @@ class TestHerramientasClaves(unittest.TestCase):
                 self.assertEqual(resultado["estado"], "cancelada")
             mensaje = "No se ha guardado la clave: git no ignora .env"
             with patch(
-                "pipeline_mcp.mcp.herramientas_claves.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
                 return_value=subprocess.CompletedProcess([], 2, "", mensaje),
             ):
                 resultado = herramienta_pedir_clave(
@@ -107,7 +107,7 @@ class TestHerramientasClaves(unittest.TestCase):
                 self.assertEqual(resultado["estado"], "error")
                 self.assertEqual(resultado["mensaje"], mensaje)
             with patch(
-                "pipeline_mcp.mcp.herramientas_claves.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
                 side_effect=subprocess.TimeoutExpired([], 1),
             ):
                 resultado = herramienta_pedir_clave(
@@ -117,7 +117,7 @@ class TestHerramientasClaves(unittest.TestCase):
 
     def test_pedir_clave_rechaza_variable_prohibida_sin_llamar_al_dialogo(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("pipeline_mcp.mcp.herramientas_claves.lanzar_dialogo") as mock:
+            with patch("pipeline_mcp.mcp.tools_keys.lanzar_dialogo") as mock:
                 with self.assertRaises(ErrorHerramienta):
                     herramienta_pedir_clave(
                         {"repo": tmp, "variable": "ANTHROPIC_API_KEY"}
@@ -125,7 +125,7 @@ class TestHerramientasClaves(unittest.TestCase):
                 mock.assert_not_called()
 
     def test_lanzar_dialogo_usa_subproceso_seguro(self):
-        with patch("pipeline_mcp.mcp.herramientas_claves.subprocess.run") as mock_run:
+        with patch("pipeline_mcp.mcp.tools_keys.subprocess.run") as mock_run:
             lanzar_dialogo("R", "V")
             args, kwargs = mock_run.call_args
             self.assertEqual(
@@ -133,7 +133,7 @@ class TestHerramientasClaves(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "pipeline_mcp.mcp.dialogo_clave",
+                    "pipeline_mcp.mcp.key_dialog",
                     "--repo",
                     "R",
                     "--variable",
