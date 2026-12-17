@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Callable, TextIO
 
 from pipeline_mcp import __version__
+from pipeline_mcp.mcp.instructions import INSTRUCTIONS
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "pipeline"
@@ -100,6 +101,7 @@ def process(message, tools: list[Tool]) -> dict | None:
                 "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "instructions": INSTRUCTIONS,
             },
         )
     if method == "ping":

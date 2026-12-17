@@ -194,6 +194,10 @@ class TestMCPE2E(unittest.TestCase):
         )
         self.assertEqual(init["result"]["serverInfo"]["name"], "pipeline")
         self.assertEqual(init["result"]["capabilities"].get("tools"), {})
+        self.assertIn("request_key", init["result"].get("instructions", ""))
+        self.assertIn(
+            "PIPELINE_ANTHROPIC_KEY", init["result"]["instructions"]
+        )
 
         # (2) initialized + ping
         client.notify("notifications/initialized")

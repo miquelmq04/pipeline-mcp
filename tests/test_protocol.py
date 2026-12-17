@@ -3,6 +3,7 @@ import io
 import json
 import unittest
 
+from pipeline_mcp.mcp.instructions import INSTRUCTIONS
 from pipeline_mcp.mcp.protocol import (
     PROTOCOL_VERSION,
     SERVER_NAME,
@@ -56,6 +57,17 @@ class TestProtocol(unittest.TestCase):
             {"name": SERVER_NAME, "version": SERVER_VERSION},
         )
         self.assertEqual(result["capabilities"], {"tools": {}})
+        self.assertEqual(result["instructions"], INSTRUCTIONS)
+
+    def test_initialize_has_instructions(self):
+        response = self._request("initialize")
+        instructions = response["result"]["instructions"]
+        self.assertIsInstance(instructions, str)
+        self.assertIn("request_key", instructions)
+        self.assertEqual(
+            set(response["result"]),
+            {"protocolVersion", "capabilities", "serverInfo", "instructions"},
+        )
 
     def test_initialize_without_protocol_version(self):
         response = self._request("initialize")
