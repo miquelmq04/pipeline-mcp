@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from wizard.mcp import herramientas_procesos as hp
-from wizard.mcp.protocolo import ErrorHerramienta
+from pipeline_mcp.mcp import herramientas_procesos as hp
+from pipeline_mcp.mcp.protocolo import ErrorHerramienta
 
 FALSO = str(Path(__file__).resolve().parent / "orquestrador_falso.py")
 
@@ -128,7 +128,7 @@ class TestHerramientasProcesos(unittest.TestCase):
     def test_diagnostico(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
-                "wizard.mcp.herramientas_procesos.ejecutar_doctor",
+                "pipeline_mcp.mcp.herramientas_procesos.ejecutar_doctor",
                 return_value=(0, "todo ok"),
             ):
                 resultado = hp.herramienta_diagnostico(
@@ -144,7 +144,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                 )
 
             with patch(
-                "wizard.mcp.herramientas_procesos.ejecutar_doctor",
+                "pipeline_mcp.mcp.herramientas_procesos.ejecutar_doctor",
                 return_value=(
                     None,
                     "No se encuentra orquestrador.py en: x",
@@ -158,7 +158,7 @@ class TestHerramientasProcesos(unittest.TestCase):
     def test_planificar_no_anade_yes_ni_pr(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
-                "wizard.mcp.herramientas_procesos.subprocess.Popen"
+                "pipeline_mcp.mcp.herramientas_procesos.subprocess.Popen"
             ) as popen:
                 hp.herramienta_planificar(
                     {

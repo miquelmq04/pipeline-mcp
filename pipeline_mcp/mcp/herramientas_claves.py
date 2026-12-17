@@ -3,10 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from wizard.logica import entorno, modelos
-from wizard.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
-from wizard.mcp.dialogo_clave import CANCELADA, GUARDADA, validar_variable
-from wizard.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.logica import entorno, modelos
+from pipeline_mcp.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.dialogo_clave import CANCELADA, GUARDADA, validar_variable
+from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
 
 RAIZ_PROYECTO = str(Path(__file__).resolve().parents[2])
 TIEMPO_DIALOGO = 600
@@ -66,7 +66,7 @@ def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
         [
             sys.executable,
             "-m",
-            "wizard.mcp.dialogo_clave",
+            "pipeline_mcp.mcp.dialogo_clave",
             "--repo",
             repo,
             "--variable",

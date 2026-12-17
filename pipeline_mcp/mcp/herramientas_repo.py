@@ -3,9 +3,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from wizard.logica import configuracion, modelos, requisitos
-from wizard.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
-from wizard.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.logica import configuracion, modelos, requisitos
+from pipeline_mcp.mcp.comun import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
 
 
 def herramienta_comprobar_requisitos(argumentos: dict) -> dict:

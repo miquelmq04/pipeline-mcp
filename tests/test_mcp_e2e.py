@@ -47,7 +47,7 @@ class ClienteMCP:
             PIPELINE_ORQUESTRADOR=FALSO,
         )
         self.proc = subprocess.Popen(
-            [sys.executable, "-m", "wizard.mcp"],
+            [sys.executable, "-m", "pipeline_mcp.mcp"],
             cwd=str(RAIZ),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

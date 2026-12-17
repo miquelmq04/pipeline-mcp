@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from wizard.mcp import dialogo_clave
+from pipeline_mcp.mcp import dialogo_clave
 
 
 def _repo_git():
@@ -39,7 +39,7 @@ class TestDialogoClave(unittest.TestCase):
         repo = self._repo_git_limpio()
 
         with patch(
-            "wizard.mcp.dialogo_clave.pedir_valor", return_value="secreto123"
+            "pipeline_mcp.mcp.dialogo_clave.pedir_valor", return_value="secreto123"
         ):
             codigo, salida, errores = self._ejecutar(repo, "DEEPSEEK_API_KEY")
 
@@ -62,7 +62,7 @@ class TestDialogoClave(unittest.TestCase):
     def test_cancelada_no_guarda_env(self):
         repo = self._repo_git_limpio()
 
-        with patch("wizard.mcp.dialogo_clave.pedir_valor", return_value=None):
+        with patch("pipeline_mcp.mcp.dialogo_clave.pedir_valor", return_value=None):
             codigo, _salida, _errores = self._ejecutar(repo, "DEEPSEEK_API_KEY")
 
         self.assertEqual(codigo, 1)
@@ -72,7 +72,7 @@ class TestDialogoClave(unittest.TestCase):
         repo = self._temporal()
 
         with patch(
-            "wizard.mcp.dialogo_clave.pedir_valor", return_value="secreto123"
+            "pipeline_mcp.mcp.dialogo_clave.pedir_valor", return_value="secreto123"
         ):
             codigo, salida, errores = self._ejecutar(repo, "DEEPSEEK_API_KEY")
 
@@ -87,7 +87,7 @@ class TestDialogoClave(unittest.TestCase):
         for variable in ("ANTHROPIC_API_KEY", "1MAL"):
             with self.subTest(variable=variable):
                 with patch(
-                    "wizard.mcp.dialogo_clave.pedir_valor",
+                    "pipeline_mcp.mcp.dialogo_clave.pedir_valor",
                     return_value="secreto123",
                 ) as mock_pedir:
                     codigo, salida, errores = self._ejecutar(repo, variable)
@@ -101,7 +101,7 @@ class TestDialogoClave(unittest.TestCase):
         repo = self._repo_git_limpio()
 
         with patch(
-            "wizard.mcp.dialogo_clave.pedir_valor",
+            "pipeline_mcp.mcp.dialogo_clave.pedir_valor",
             side_effect=RuntimeError("sin pantalla"),
         ):
             codigo, salida, errores = self._ejecutar(repo, "DEEPSEEK_API_KEY")
@@ -114,7 +114,7 @@ class TestDialogoClave(unittest.TestCase):
         if "tkinter" in sys.modules:
             self.skipTest("tkinter ya estaba cargado")
 
-        importlib.import_module("wizard.mcp.dialogo_clave")
+        importlib.import_module("pipeline_mcp.mcp.dialogo_clave")
         self.assertNotIn("tkinter", sys.modules)
 
 

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wizard.logica.ejecucion import (
+from pipeline_mcp.logica.ejecucion import (
     Proceso,
     cambios_pendientes,
     commit_configuracion,

@@ -1,7 +1,7 @@
 import sys
 
-from wizard.mcp.herramientas import todas
-from wizard.mcp.protocolo import servir
+from pipeline_mcp.mcp.herramientas import todas
+from pipeline_mcp.mcp.protocolo import servir
 
 
 def main() -> None:

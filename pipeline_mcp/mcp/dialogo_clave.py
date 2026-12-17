@@ -2,7 +2,7 @@ import argparse
 import re
 import sys
 
-from wizard.logica.entorno import anadir_env_a_gitignore, guardar_claves_env
+from pipeline_mcp.logica.entorno import anadir_env_a_gitignore, guardar_claves_env
 
 GUARDADA = 0
 CANCELADA = 1

@@ -1,5 +1,5 @@
-from wizard.mcp import herramientas_repo, herramientas_claves, herramientas_procesos
-from wizard.mcp.protocolo import Herramienta
+from pipeline_mcp.mcp import herramientas_repo, herramientas_claves, herramientas_procesos
+from pipeline_mcp.mcp.protocolo import Herramienta
 
 NOMBRES = (
     "comprobar_requisitos",

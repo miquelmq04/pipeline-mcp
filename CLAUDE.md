@@ -8,12 +8,12 @@ hace de intermediario entre la persona y el sistema: decide qué hacer y llama a
 herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz gráfica.
 
 ## Estructura
-- `wizard/logica/`: lógica sin interfaz y con tests (requisitos, modelos, configuración,
+- `pipeline_mcp/logica/`: lógica sin interfaz y con tests (requisitos, modelos, configuración,
   entorno y claves, diagnóstico, ejecución). Es la base de las herramientas.
-- `wizard/mcp/`: el servidor MCP.
+- `pipeline_mcp/mcp/`: el servidor MCP.
   - `protocolo.py`: JSON-RPC 2.0 por stdio, sin dependencias.
   - `herramientas.py`: registro de herramientas (nombre, descripción, inputSchema, función).
-  - `__main__.py`: punto de entrada, `py -m wizard.mcp`.
+  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp`.
 - `tests/`: tests con unittest (`test_*.py`). `tests/orquestrador_falso.py` imita al
   orquestador real para probar sin gastar tokens.
 - `pipeline.json`: configuración del pipeline de este propio repositorio.

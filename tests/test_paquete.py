@@ -3,10 +3,10 @@ import unittest
 
 class PaqueteTest(unittest.TestCase):
     def test_importa_paquetes(self):
-        import wizard
-        import wizard.logica
+        import pipeline_mcp
+        import pipeline_mcp.logica
 
-        self.assertIsNotNone(wizard.logica)
+        self.assertIsNotNone(pipeline_mcp.logica)
 
 
 if __name__ == "__main__":

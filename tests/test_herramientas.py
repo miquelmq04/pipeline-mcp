@@ -1,7 +1,7 @@
 import unittest
 
-from wizard.mcp.herramientas import NOMBRES, todas
-from wizard.mcp.protocolo import procesar
+from pipeline_mcp.mcp.herramientas import NOMBRES, todas
+from pipeline_mcp.mcp.protocolo import procesar
 
 
 class TestHerramientas(unittest.TestCase):

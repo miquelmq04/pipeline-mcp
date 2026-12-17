@@ -8,16 +8,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from wizard.logica import ejecucion
-from wizard.logica.diagnostico import ejecutar_doctor
-from wizard.mcp.comun import (
+from pipeline_mcp.logica import ejecucion
+from pipeline_mcp.logica.diagnostico import ejecutar_doctor
+from pipeline_mcp.mcp.comun import (
     PROPIEDAD_ORQUESTRADOR,
     PROPIEDAD_REPO,
     esquema,
     resolver_orquestrador,
     ruta_repo,
 )
-from wizard.mcp.protocolo import ErrorHerramienta, Herramienta
+from pipeline_mcp.mcp.protocolo import ErrorHerramienta, Herramienta
 
 _RE_RUN_ID = re.compile(r"^[0-9A-Za-z_-]+$")
 

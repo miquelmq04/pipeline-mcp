@@ -5,13 +5,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from wizard.logica.diagnostico import (
+from pipeline_mcp.logica.diagnostico import (
     cargar_ajustes,
     ejecutar_doctor,
     guardar_ajustes,
     orden_doctor,
 )
-from wizard.logica.entorno import (
+from pipeline_mcp.logica.entorno import (
     anadir_env_a_gitignore,
     aviso_anthropic,
     env_ignorado,
@@ -27,7 +27,7 @@ def _cp(returncode=0, stdout="", stderr=""):
 
 
 class EnvIgnoradoTests(unittest.TestCase):
-    @patch("wizard.logica.entorno.subprocess.run")
+    @patch("pipeline_mcp.logica.entorno.subprocess.run")
     def test_codigos(self, run):
         for codigo, esperado in ((0, True), (1, False), (128, None)):
             run.return_value = _cp(codigo)
@@ -36,7 +36,7 @@ class EnvIgnoradoTests(unittest.TestCase):
         self.assertEqual(args[0], ["git", "-C", "R", "check-ignore", "-q", ".env"])
         self.assertFalse(kwargs.get("shell", False))
 
-    @patch("wizard.logica.entorno.subprocess.run", side_effect=FileNotFoundError())
+    @patch("pipeline_mcp.logica.entorno.subprocess.run", side_effect=FileNotFoundError())
     def test_sin_git(self, run):
         self.assertIsNone(env_ignorado("R"))
 
@@ -92,7 +92,7 @@ class VariablesTests(unittest.TestCase):
 class GuardarClavesEnvTests(unittest.TestCase):
     def test_crea_env(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+            with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=True):
                 self.assertEqual(guardar_claves_env(tmp, {"A": "  v1  ", "B": ""}), ["A"])
             self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "A=v1\n")
 
@@ -101,7 +101,7 @@ class GuardarClavesEnvTests(unittest.TestCase):
             (Path(tmp) / ".env").write_text(
                 "# comentario\nexport A=viejo\nOTRA=x\n\n# fin\n", encoding="utf-8"
             )
-            with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+            with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=True):
                 self.assertEqual(
                     guardar_claves_env(tmp, {"A": "nuevo", "B": "b"}), ["A", "B"]
                 )
@@ -113,12 +113,12 @@ class GuardarClavesEnvTests(unittest.TestCase):
     def test_no_ignorado(self):
         for valor in (False, None):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("wizard.logica.entorno.env_ignorado", return_value=valor):
+                with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=valor):
                     with self.assertRaises(ValueError) as ctx:
                         guardar_claves_env(tmp, {"A": "secreto"})
                 self.assertFalse((Path(tmp) / ".env").exists())
                 self.assertNotIn("secreto", str(ctx.exception))
-                with patch("wizard.logica.entorno.env_ignorado", return_value=valor):
+                with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=valor):
                     (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
                     with self.assertRaises(ValueError):
                         guardar_claves_env(tmp, {"A": "secreto"})
@@ -127,13 +127,13 @@ class GuardarClavesEnvTests(unittest.TestCase):
     def test_salto_de_linea(self):
         for valor in ("sec\nreto", "sec\rreto"):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=True):
                     with self.assertRaises(ValueError) as ctx:
                         guardar_claves_env(tmp, {"A": valor})
                 self.assertFalse((Path(tmp) / ".env").exists())
                 self.assertNotIn("sec", str(ctx.exception))
                 self.assertNotIn("reto", str(ctx.exception))
-                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=True):
                     (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
                     with self.assertRaises(ValueError):
                         guardar_claves_env(tmp, {"A": valor})
@@ -142,14 +142,14 @@ class GuardarClavesEnvTests(unittest.TestCase):
     def test_nombre_invalido(self):
         for nombre in ("1A", "A B"):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=True):
                     with self.assertRaises(ValueError):
                         guardar_claves_env(tmp, {nombre: "x"})
                 self.assertFalse((Path(tmp) / ".env").exists())
 
     def test_todo_vacio(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("wizard.logica.entorno.env_ignorado", return_value=False):
+            with patch("pipeline_mcp.logica.entorno.env_ignorado", return_value=False):
                 self.assertEqual(guardar_claves_env(tmp, {"A": "", "B": "   "}), [])
             self.assertFalse((Path(tmp) / ".env").exists())
 
@@ -172,7 +172,7 @@ class DiagnosticoTests(unittest.TestCase):
         self.assertIsNone(codigo)
         self.assertIn("No se encuentra", texto)
 
-    @patch("wizard.logica.diagnostico.subprocess.run")
+    @patch("pipeline_mcp.logica.diagnostico.subprocess.run")
     def test_ejecuta_doctor(self, run):
         run.return_value = _cp(0, "todo ok", "")
         with tempfile.TemporaryDirectory() as tmp:
