@@ -116,6 +116,9 @@ class BuildPipelineTests(unittest.TestCase):
         )
         expected = json.loads(json.dumps(repo))
         expected.pop("_nota", None)
+        # Limits tuned for this repository only; build_pipeline does not set them.
+        expected.pop("max_edit_files", None)
+        expected.pop("max_files_read", None)
         if isinstance(expected.get("prices_per_million"), dict):
             expected["prices_per_million"].pop("_nota", None)
         self.assertEqual(data, expected)
