@@ -42,9 +42,9 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
   "metodo"}`. Nunca devuelve el correo ni otros datos de la cuenta.
 - `detect_tests`, `write_config` (pipeline.json y, si no existe, CLAUDE.md;
   no sobrescribe pipeline.json salvo con `sobrescribir: true`).
-- `estado_claves`: qué variables hacen falta y si están definidas (sí/no, nunca valores).
-- `preparar_env`: añade .env a .gitignore si hace falta.
-- `pedir_clave`: abre en el ordenador de la persona una ventana con un campo enmascarado
+- `keys_status`: qué variables hacen falta y si están definidas (sí/no, nunca valores).
+- `prepare_env`: añade .env a .gitignore si hace falta.
+- `request_key`: abre en el ordenador de la persona una ventana con un campo enmascarado
   y escribe la clave en .env. Al agente solo le devuelve si se ha guardado.
 - `diagnostico`: `orquestrador.py doctor`.
 - `planificar` / `ejecutar`: lanzan `run --plan-only` / `execute <id>` en segundo plano y
@@ -59,7 +59,7 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
 - Los procesos externos (git, claude, orquestrador.py) con `subprocess` y lista de
   argumentos, nunca `shell=True`.
 - Claves de API: nunca pasan por el agente. Ninguna herramienta las recibe como argumento
-  ni las devuelve. La única forma de guardarlas es `pedir_clave`, que las pide a la persona
+  ni las devuelve. La única forma de guardarlas es `request_key`, que las pide a la persona
   en una ventana local (tkinter, `show='•'`) lanzada como subproceso, y las escribe en el
   `.env` de la raíz solo si git lo ignora. Nunca se muestran, registran ni guardan en otro
   sitio.

@@ -8,25 +8,25 @@ from pipeline_mcp.mcp.common import REPO_PROPERTY, repo_path, schema
 from pipeline_mcp.mcp.key_dialog import CANCELLED, SAVED, validate_variable
 from pipeline_mcp.mcp.protocol import ToolError, Tool
 
-RAIZ_PROYECTO = str(Path(__file__).resolve().parents[2])
-TIEMPO_DIALOGO = 600
+PROJECT_ROOT = str(Path(__file__).resolve().parents[2])
+DIALOG_TIMEOUT = 600
 
 
-def _configs_del_pipeline(repo: str) -> tuple[dict, dict] | None:
+def _pipeline_configs(repo: str) -> tuple[dict, dict] | None:
     try:
-        texto = (Path(repo) / "pipeline.json").read_text(encoding="utf-8")
-        datos = json.loads(texto)
+        text = (Path(repo) / "pipeline.json").read_text(encoding="utf-8")
+        data = json.loads(text)
     except (OSError, ValueError):
         return None
-    if not isinstance(datos, dict):
+    if not isinstance(data, dict):
         return None
-    return (datos.get("planner") or {}, datos.get("executor") or {})
+    return (data.get("planner") or {}, data.get("executor") or {})
 
 
-def herramienta_estado_claves(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    variables = argumentos.get("variables")
-    configs = _configs_del_pipeline(repo)
+def tool_keys_status(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    variables = arguments.get("variables")
+    configs = _pipeline_configs(repo)
     if (
         not isinstance(variables, list)
         or not variables
@@ -34,34 +34,34 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
     ):
         if configs is None:
             raise ToolError(
-                "No hay pipeline.json en el repositorio: escribe antes la configuración o pasa «variables»."
+                'There is no pipeline.json in the repository: write the configuration first or pass "variables".'
             )
         variables = models.required_variables(*configs)
-    estados = environment.variables_status(variables, repo)
-    aviso = environment.anthropic_warning(models.uses_subscription(*configs)) if configs else ""
+    statuses = environment.variables_status(variables, repo)
+    warning = environment.anthropic_warning(models.uses_subscription(*configs)) if configs else ""
     return {
         "variables": [
             {
-                "nombre": e.name,
-                "definida": e.defined,
-                "en_entorno": e.in_environment,
-                "en_env": e.in_env,
+                "name": status.name,
+                "defined": status.defined,
+                "in_environment": status.in_environment,
+                "in_env": status.in_env,
             }
-            for e in estados
+            for status in statuses
         ],
-        "todas_definidas": all(e.defined for e in estados),
-        "env_ignorado": environment.env_ignored(repo),
-        "aviso": aviso,
+        "all_defined": all(status.defined for status in statuses),
+        "env_ignored": environment.env_ignored(repo),
+        "warning": warning,
     }
 
 
-def herramienta_preparar_env(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    anadido = environment.add_env_to_gitignore(repo)
-    return {"anadido": anadido, "env_ignorado": environment.env_ignored(repo)}
+def tool_prepare_env(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    added = environment.add_env_to_gitignore(repo)
+    return {"added": added, "env_ignored": environment.env_ignored(repo)}
 
 
-def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
+def launch_dialog(repo: str, variable: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [
             sys.executable,
@@ -72,54 +72,54 @@ def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
             "--variable",
             variable,
         ],
-        cwd=RAIZ_PROYECTO,
+        cwd=PROJECT_ROOT,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=TIEMPO_DIALOGO,
+        timeout=DIALOG_TIMEOUT,
     )
 
 
-def herramienta_pedir_clave(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    variable = str(argumentos["variable"]).strip()
+def tool_request_key(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    variable = str(arguments["variable"]).strip()
     error = validate_variable(variable)
     if error:
         raise ToolError(error)
     try:
-        r = lanzar_dialogo(repo, variable)
+        result = launch_dialog(repo, variable)
     except subprocess.TimeoutExpired:
         return {
-            "estado": "error",
+            "status": "error",
             "variable": variable,
-            "mensaje": "La ventana ha estado abierta demasiado tiempo y se ha cerrado.",
+            "message": "The window was open for too long and was closed.",
         }
     except OSError:
         return {
-            "estado": "error",
+            "status": "error",
             "variable": variable,
-            "mensaje": "No se ha podido abrir la ventana.",
+            "message": "Could not open the window.",
         }
-    if r.returncode == SAVED:
-        return {"estado": "guardada", "variable": variable}
-    if r.returncode == CANCELLED:
-        return {"estado": "cancelada", "variable": variable}
+    if result.returncode == SAVED:
+        return {"status": "saved", "variable": variable}
+    if result.returncode == CANCELLED:
+        return {"status": "cancelled", "variable": variable}
     return {
-        "estado": "error",
+        "status": "error",
         "variable": variable,
-        "mensaje": (r.stderr or "").strip()[-500:] or "El diálogo ha fallado.",
+        "message": (result.stderr or "").strip()[-500:] or "The dialog failed.",
     }
 
 
-HERRAMIENTAS = [
+TOOLS = [
     Tool(
-        name="estado_claves",
+        name="keys_status",
         description=(
-            "Indica qué variables de entorno necesita el pipeline del repositorio y si ya están "
-            "definidas, sin mostrar nunca sus valores. Si se omite «variables», las deduce de "
-            "pipeline.json."
+            "Tells which environment variables the repository pipeline needs and whether "
+            "they are already defined, never showing their values. If 'variables' is "
+            "omitted, it reads them from pipeline.json."
         ),
         input_schema=schema(
             {
@@ -127,39 +127,39 @@ HERRAMIENTAS = [
                 "variables": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Nombres de variables a comprobar; si no se pasan, se deducen del pipeline.",
+                    "description": "Variable names to check; if omitted, they are read from pipeline.json.",
                 },
             },
             ["repo"],
         ),
-        handler=herramienta_estado_claves,
+        handler=tool_keys_status,
     ),
     Tool(
-        name="preparar_env",
+        name="prepare_env",
         description=(
-            "Añade .env a .gitignore del repositorio para que las claves no se suban al control "
-            "de versiones. Devuelve si se ha añadido la entrada y si .env queda ignorado."
+            "Adds .env to the repository .gitignore so keys are not committed to version "
+            "control. Returns whether the entry was added and whether .env is ignored."
         ),
         input_schema=schema({"repo": REPO_PROPERTY}, ["repo"]),
-        handler=herramienta_preparar_env,
+        handler=tool_prepare_env,
     ),
     Tool(
-        name="pedir_clave",
+        name="request_key",
         description=(
-            "Abre una ventana en el ordenador de la persona para que escriba el valor de una "
-            "variable de entorno. El agente nunca ve la clave y nunca debe pedírsela por el chat: "
-            "usa esta herramienta. Devuelve un estado: guardada, cancelada o error."
+            "Opens a window on the person's computer so they can type the value of an "
+            "environment variable. The agent never sees the key and must never ask for it "
+            "in the chat: use this tool instead. Returns a status: saved, cancelled or error."
         ),
         input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
                 "variable": {
                     "type": "string",
-                    "description": "Nombre de la variable de entorno que se quiere guardar.",
+                    "description": "Name of the environment variable to store.",
                 },
             },
             ["repo", "variable"],
         ),
-        handler=herramienta_pedir_clave,
+        handler=tool_request_key,
     ),
 ]

@@ -7,126 +7,126 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pipeline_mcp.mcp.tools_keys import (
-    HERRAMIENTAS,
-    herramienta_estado_claves,
-    herramienta_pedir_clave,
-    herramienta_preparar_env,
-    lanzar_dialogo,
+    TOOLS,
+    launch_dialog,
+    tool_keys_status,
+    tool_prepare_env,
+    tool_request_key,
 )
 from pipeline_mcp.mcp.protocol import ToolError
 
 
-def _esquema_de(herramienta) -> dict:
-    if isinstance(herramienta, dict):
-        candidatos = list(herramienta.values())
+def _schema_of(tool) -> dict:
+    if isinstance(tool, dict):
+        candidates = list(tool.values())
     else:
-        candidatos = []
-        for nombre in dir(herramienta):
-            if nombre.startswith("_"):
+        candidates = []
+        for name in dir(tool):
+            if name.startswith("_"):
                 continue
             try:
-                valor = getattr(herramienta, nombre)
+                value = getattr(tool, name)
             except Exception:
                 continue
-            if not callable(valor):
-                candidatos.append(valor)
-    for valor in candidatos:
-        if isinstance(valor, dict) and "properties" in valor:
-            return valor
-    raise AssertionError("No se encuentra el esquema de la herramienta")
+            if not callable(value):
+                candidates.append(value)
+    for value in candidates:
+        if isinstance(value, dict) and "properties" in value:
+            return value
+    raise AssertionError("Tool schema not found")
 
 
-class TestHerramientasClaves(unittest.TestCase):
-    def test_estado_claves_lee_pipeline_y_env_sin_revelar_valor(self):
+class TestKeysTools(unittest.TestCase):
+    def test_keys_status_reads_pipeline_and_env_without_revealing_value(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             (repo / "pipeline.json").write_text(
                 json.dumps({"executor": {"key_env": "DEEPSEEK_API_KEY"}}),
                 encoding="utf-8",
             )
-            (repo / ".env").write_text("DEEPSEEK_API_KEY=supersecreto\n", encoding="utf-8")
-            resultado = herramienta_estado_claves({"repo": tmp})
-            entrada = next(
-                v for v in resultado["variables"] if v["nombre"] == "DEEPSEEK_API_KEY"
+            (repo / ".env").write_text("DEEPSEEK_API_KEY=supersecret\n", encoding="utf-8")
+            result = tool_keys_status({"repo": tmp})
+            entry = next(
+                v for v in result["variables"] if v["name"] == "DEEPSEEK_API_KEY"
             )
-            self.assertTrue(entrada["en_env"])
-            self.assertTrue(entrada["definida"])
-            self.assertNotIn("supersecreto", json.dumps(resultado))
+            self.assertTrue(entry["in_env"])
+            self.assertTrue(entry["defined"])
+            self.assertNotIn("supersecret", json.dumps(result))
 
-    def test_estado_claves_sin_pipeline_ni_variables(self):
+    def test_keys_status_without_pipeline_or_variables(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ToolError):
-                herramienta_estado_claves({"repo": tmp})
-            resultado = herramienta_estado_claves(
+                tool_keys_status({"repo": tmp})
+            result = tool_keys_status(
                 {"repo": tmp, "variables": ["X_TEST_VAR"]}
             )
             self.assertEqual(
-                [v["nombre"] for v in resultado["variables"]], ["X_TEST_VAR"]
+                [v["name"] for v in result["variables"]], ["X_TEST_VAR"]
             )
 
-    def test_preparar_env_crea_gitignore_y_es_idempotente(self):
+    def test_prepare_env_creates_gitignore_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
-            primera = herramienta_preparar_env({"repo": tmp})
-            self.assertTrue(primera["anadido"])
+            first = tool_prepare_env({"repo": tmp})
+            self.assertTrue(first["added"])
             self.assertIn(
                 ".env", (Path(tmp) / ".gitignore").read_text(encoding="utf-8")
             )
-            segunda = herramienta_preparar_env({"repo": tmp})
-            self.assertFalse(segunda["anadido"])
+            second = tool_prepare_env({"repo": tmp})
+            self.assertFalse(second["added"])
 
-    def test_pedir_clave_estados(self):
+    def test_request_key_statuses(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
-                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.launch_dialog",
                 return_value=subprocess.CompletedProcess([], 0, "", ""),
             ) as mock:
-                resultado = herramienta_pedir_clave(
+                result = tool_request_key(
                     {"repo": tmp, "variable": "DEEPSEEK_API_KEY"}
                 )
-                self.assertEqual(resultado["estado"], "guardada")
+                self.assertEqual(result["status"], "saved")
                 self.assertEqual(mock.call_args[0][1], "DEEPSEEK_API_KEY")
                 self.assertEqual(
                     Path(mock.call_args[0][0]).resolve(), Path(tmp).resolve()
                 )
             with patch(
-                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.launch_dialog",
                 return_value=subprocess.CompletedProcess([], 1, "", ""),
             ):
-                resultado = herramienta_pedir_clave(
+                result = tool_request_key(
                     {"repo": tmp, "variable": "DEEPSEEK_API_KEY"}
                 )
-                self.assertEqual(resultado["estado"], "cancelada")
-            mensaje = "The key was not saved: git does not ignore .env"
+                self.assertEqual(result["status"], "cancelled")
+            message = "The key was not saved: git does not ignore .env"
             with patch(
-                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
-                return_value=subprocess.CompletedProcess([], 2, "", mensaje),
+                "pipeline_mcp.mcp.tools_keys.launch_dialog",
+                return_value=subprocess.CompletedProcess([], 2, "", message),
             ):
-                resultado = herramienta_pedir_clave(
+                result = tool_request_key(
                     {"repo": tmp, "variable": "DEEPSEEK_API_KEY"}
                 )
-                self.assertEqual(resultado["estado"], "error")
-                self.assertEqual(resultado["mensaje"], mensaje)
+                self.assertEqual(result["status"], "error")
+                self.assertEqual(result["message"], message)
             with patch(
-                "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
+                "pipeline_mcp.mcp.tools_keys.launch_dialog",
                 side_effect=subprocess.TimeoutExpired([], 1),
             ):
-                resultado = herramienta_pedir_clave(
+                result = tool_request_key(
                     {"repo": tmp, "variable": "DEEPSEEK_API_KEY"}
                 )
-                self.assertEqual(resultado["estado"], "error")
+                self.assertEqual(result["status"], "error")
 
-    def test_pedir_clave_rechaza_variable_prohibida_sin_llamar_al_dialogo(self):
+    def test_request_key_rejects_forbidden_variable_without_calling_dialog(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("pipeline_mcp.mcp.tools_keys.lanzar_dialogo") as mock:
+            with patch("pipeline_mcp.mcp.tools_keys.launch_dialog") as mock:
                 with self.assertRaises(ToolError):
-                    herramienta_pedir_clave(
+                    tool_request_key(
                         {"repo": tmp, "variable": "ANTHROPIC_API_KEY"}
                     )
                 mock.assert_not_called()
 
-    def test_lanzar_dialogo_usa_subproceso_seguro(self):
+    def test_launch_dialog_uses_safe_subprocess(self):
         with patch("pipeline_mcp.mcp.tools_keys.subprocess.run") as mock_run:
-            lanzar_dialogo("R", "V")
+            launch_dialog("R", "V")
             args, kwargs = mock_run.call_args
             self.assertEqual(
                 args[0],
@@ -143,15 +143,13 @@ class TestHerramientasClaves(unittest.TestCase):
             self.assertFalse(kwargs.get("shell", False))
             self.assertIs(kwargs["stdin"], subprocess.DEVNULL)
 
-    def test_esquemas_no_aceptan_valores_de_clave(self):
-        herramientas = (
-            HERRAMIENTAS.values() if isinstance(HERRAMIENTAS, dict) else HERRAMIENTAS
-        )
-        for herramienta in herramientas:
-            esquema = _esquema_de(herramienta)
-            propiedades = esquema.get("properties", {})
-            for prohibida in ("valor", "clave", "key", "secreto"):
-                self.assertNotIn(prohibida, propiedades)
+    def test_schemas_do_not_accept_key_values(self):
+        tools = TOOLS.values() if isinstance(TOOLS, dict) else TOOLS
+        for tool in tools:
+            schema = _schema_of(tool)
+            properties = schema.get("properties", {})
+            for forbidden in ("value", "key", "secret"):
+                self.assertNotIn(forbidden, properties)
 
 
 if __name__ == "__main__":

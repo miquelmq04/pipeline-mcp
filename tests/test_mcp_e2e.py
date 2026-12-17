@@ -205,7 +205,7 @@ class TestMCPE2E(unittest.TestCase):
         self.assertEqual(len(herramientas), 15)
         nombres = {h["name"] for h in herramientas}
         self.assertIn("planificar", nombres)
-        self.assertIn("pedir_clave", nombres)
+        self.assertIn("request_key", nombres)
 
         # (4) JSON invalido
         cliente.enviar_linea("{roto")
@@ -279,21 +279,21 @@ class TestMCPE2E(unittest.TestCase):
         )
         self.assertTrue(list(repo.rglob("pipeline.json")))
 
-        # (11) preparar_env
+        # (11) prepare_env
         env, es_error = cliente.llamar(
-            "preparar_env", {"repo": str(repo)}
+            "prepare_env", {"repo": str(repo)}
         )
         self.assertFalse(es_error, env)
-        self.assertIs(_buscar(env, "env_ignorado"), True)
+        self.assertIs(_buscar(env, "env_ignored"), True)
 
-        # (12) estado_claves
+        # (12) keys_status
         claves, es_error = cliente.llamar(
-            "estado_claves", {"repo": str(repo)}
+            "keys_status", {"repo": str(repo)}
         )
         if es_error or "DEEPSEEK_API_KEY" not in json.dumps(
             claves, ensure_ascii=False
         ):
-            claves2, es_error2 = cliente.llamar("estado_claves", {})
+            claves2, es_error2 = cliente.llamar("keys_status", {})
             if not es_error2:
                 claves, es_error = claves2, es_error2
         self.assertFalse(es_error, claves)

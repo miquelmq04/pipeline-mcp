@@ -7,9 +7,9 @@ NOMBRES = (
     "check_claude_session",
     "detect_tests",
     "write_config",
-    "estado_claves",
-    "preparar_env",
-    "pedir_clave",
+    "keys_status",
+    "prepare_env",
+    "request_key",
     "diagnostico",
     "planificar",
     "ejecutar",
@@ -23,7 +23,7 @@ NOMBRES = (
 def todas() -> list[Tool]:
     lista = [
         *tools_repo.TOOLS,
-        *tools_keys.HERRAMIENTAS,
+        *tools_keys.TOOLS,
         *tools_runs.HERRAMIENTAS,
     ]
     nombres = [h.name for h in lista]

@@ -11,7 +11,7 @@ Sin interfaz gráfica y sin dependencias: solo la biblioteca estándar de Python
 ## Requisitos
 
 - Python 3.10 o más.
-- tkinter para `pedir_clave` (en Linux puede hacer falta el paquete `python3-tk`).
+- tkinter para `request_key` (en Linux puede hacer falta el paquete `python3-tk`).
 - git.
 - Un agente compatible con MCP.
 - El `orquestrador.py` de la skill pipeline-setup.
@@ -79,9 +79,9 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 | `check_claude_session` | Dice si Claude Code está instalado y con sesión iniciada, sin datos de la cuenta. |
 | `detect_tests` | Detecta la orden de tests del proyecto. |
 | `write_config` | Escribe `pipeline.json` y, si no existe, `CLAUDE.md`. |
-| `estado_claves` | Qué variables de clave hacen falta y si están definidas, nunca sus valores. |
-| `preparar_env` | Añade `.env` a `.gitignore` si hace falta. |
-| `pedir_clave` | Abre una ventana local con el campo enmascarado y guarda la clave en `.env`. |
+| `keys_status` | Qué variables de clave hacen falta y si están definidas, nunca sus valores. |
+| `prepare_env` | Añade `.env` a `.gitignore` si hace falta. |
+| `request_key` | Abre una ventana local con el campo enmascarado y guarda la clave en `.env`. |
 | `diagnostico` | Ejecuta `orquestrador.py doctor`. |
 | `planificar` | Lanza `run --plan-only` en segundo plano. |
 | `ejecutar` | Lanza `execute <id>` en segundo plano. |
@@ -96,7 +96,7 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 
 1. El agente comprueba los requisitos y la sesión de Claude.
 2. Escribe la configuración.
-3. Prepara el `.env` y te pide la clave con `pedir_clave` (la escribes tú, en la ventana).
+3. Prepara el `.env` y te pide la clave con `request_key` (la escribes tú, en la ventana).
 4. Ejecuta el diagnóstico.
 5. Planifica.
 6. Revisas el plan con el agente (`leer_plan`).
@@ -106,7 +106,7 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 
 ## Seguridad
 
-- Las claves nunca pasan por el agente: ninguna herramienta las recibe ni las devuelve; solo `pedir_clave` las pide en una ventana local y las escribe en `.env` si git lo ignora.
+- Las claves nunca pasan por el agente: ninguna herramienta las recibe ni las devuelve; solo `request_key` las pide en una ventana local y las escribe en `.env` si git lo ignora.
 - Planifica siempre con `--plan-only`.
 - Nunca se hace push ni merge: la fusión la haces tú.
 
