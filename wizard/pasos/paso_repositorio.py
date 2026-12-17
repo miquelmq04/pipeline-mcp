@@ -1,7 +1,13 @@
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from wizard.logica.requisitos import Comprobacion, comprobar_requisitos, obtener_raiz_repo, todo_correcto
+from wizard.logica.requisitos import (
+    Comprobacion,
+    comprobar_requisitos,
+    crear_commit_inicial,
+    obtener_raiz_repo,
+    todo_correcto,
+)
 from wizard.pasos.base import Paso
 
 
@@ -36,6 +42,14 @@ class PasoRepositorio(Paso):
         self.marco_resultados = ttk.Frame(self)
         self.marco_resultados.pack(fill="both", expand=True)
 
+        self.boton_commit = ttk.Button(
+            self, text="Crear commit inicial", command=self.crear_commit
+        )
+        self.etiqueta_error_commit = ttk.Label(
+            self, text="", foreground="#c62828", wraplength=640, justify="left"
+        )
+        self.etiqueta_error_commit.pack(anchor="w", pady=(4, 0))
+
         self.etiqueta_raiz = ttk.Label(self, text="", wraplength=640, justify="left")
         self.etiqueta_raiz.pack(anchor="w", pady=(8, 0))
 
@@ -60,10 +74,12 @@ class PasoRepositorio(Paso):
             self.estado.requisitos_ok = False
             self.estado.raiz_repo = ""
             self.etiqueta_raiz.config(text="")
+            self.etiqueta_error_commit.config(text="")
             self.mostrar_resultados([])
             self.notificar_cambio()
 
     def comprobar(self) -> None:
+        self.etiqueta_error_commit.config(text="")
         ruta = self.var_ruta.get().strip()
         resultados = comprobar_requisitos(ruta)
         self.estado.ruta_repo = ruta
@@ -92,6 +108,28 @@ class PasoRepositorio(Paso):
                 wraplength=640,
                 justify="left",
             ).pack(anchor="w", pady=2)
+        self._actualizar_boton_commit()
+
+    def _actualizar_boton_commit(self) -> None:
+        nombres = {c.nombre: c.ok for c in self.resultados}
+        if (
+            nombres.get("Repositorio git") is True
+            and nombres.get("Primer commit") is False
+        ):
+            self.boton_commit.pack(
+                anchor="w", pady=(8, 0), before=self.etiqueta_error_commit
+            )
+        else:
+            self.boton_commit.pack_forget()
+
+    def crear_commit(self) -> None:
+        ruta = self.var_ruta.get().strip()
+        ok, mensaje = crear_commit_inicial(ruta)
+        self.comprobar()
+        if not ok:
+            self.etiqueta_error_commit.config(
+                text=f"No se ha podido crear el commit inicial: {mensaje}"
+            )
 
     def puede_avanzar(self) -> bool:
         return self.estado.requisitos_ok
