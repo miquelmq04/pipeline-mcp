@@ -149,13 +149,3 @@ def env_instructions(names: list[str]) -> str:
         "Never commit it to git (it must be in .gitignore). The wizard never reads or shows "
         "the key values, it only checks whether they exist."
     )
-
-
-# Temporary aliases for callers not yet translated; removed in a later issue.
-env_ignorado = env_ignored
-anadir_env_a_gitignore = add_env_to_gitignore
-leer_nombres_env = read_env_names
-guardar_claves_env = save_keys_to_env
-estado_variables = variables_status
-aviso_anthropic = anthropic_warning
-instrucciones_env = env_instructions

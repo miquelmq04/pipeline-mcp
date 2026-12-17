@@ -2,7 +2,7 @@ import argparse
 import re
 import sys
 
-from pipeline_mcp.core.environment import anadir_env_a_gitignore, guardar_claves_env
+from pipeline_mcp.core.environment import add_env_to_gitignore, save_keys_to_env
 
 GUARDADA = 0
 CANCELADA = 1
@@ -20,8 +20,8 @@ def validar_variable(nombre: str) -> str | None:
 
 
 def guardar(repo: str, variable: str, valor: str) -> None:
-    anadir_env_a_gitignore(repo)
-    escritas = guardar_claves_env(repo, {variable: valor})
+    add_env_to_gitignore(repo)
+    escritas = save_keys_to_env(repo, {variable: valor})
     if not escritas:
         raise ValueError("La clave está vacía.")
 

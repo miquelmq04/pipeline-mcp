@@ -185,18 +185,3 @@ def required_variables(*configs: dict) -> list[str]:
 def uses_subscription(*configs: dict) -> bool:
     """Indicate whether any of the configurations uses the Claude Code subscription."""
     return any(config.get("provider") == "claude_cli" for config in configs)
-
-
-# Temporary aliases for callers not yet translated; removed in a later issue.
-ACCESO_SUSCRIPCION = ACCESS_SUBSCRIPTION
-ACCESO_ANTHROPIC = ACCESS_ANTHROPIC
-ACCESO_OPENAI = ACCESS_OPENAI
-ACCESO_CLI = ACCESS_CLI
-NOMBRES_ACCESO = ACCESS_NAMES
-CLAVE_ANTHROPIC = ANTHROPIC_KEY_VAR
-CLAVE_PROHIBIDA = FORBIDDEN_KEY_VAR
-construir_config = build_config
-acceso_de_config = access_from_config
-validar_config = validate_config
-variables_necesarias = required_variables
-usa_suscripcion = uses_subscription
