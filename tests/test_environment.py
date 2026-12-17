@@ -6,10 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pipeline_mcp.core.diagnostics import (
-    cargar_ajustes,
-    ejecutar_doctor,
-    guardar_ajustes,
-    orden_doctor,
+    doctor_command,
+    load_settings,
+    run_doctor,
+    save_settings,
 )
 from pipeline_mcp.core.environment import (
     add_env_to_gitignore,
@@ -158,27 +158,27 @@ class DiagnosticoTests(unittest.TestCase):
     def test_ajustes_ida_y_vuelta(self):
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / "ajustes.json"
-            self.assertEqual(cargar_ajustes(ruta), {})
-            guardar_ajustes({"ruta_orquestador": "C:/o.py"}, ruta)
-            self.assertEqual(cargar_ajustes(ruta), {"ruta_orquestador": "C:/o.py"})
+            self.assertEqual(load_settings(ruta), {})
+            save_settings({"ruta_orquestador": "C:/o.py"}, ruta)
+            self.assertEqual(load_settings(ruta), {"ruta_orquestador": "C:/o.py"})
             ruta.write_text("{roto", encoding="utf-8")
-            self.assertEqual(cargar_ajustes(ruta), {})
+            self.assertEqual(load_settings(ruta), {})
 
-    def test_orden_doctor(self):
-        self.assertEqual(orden_doctor("o.py", "R", python="py"), ["py", "o.py", "doctor", "--repo", "R"])
+    def test_doctor_command(self):
+        self.assertEqual(doctor_command("o.py", "R", python="py"), ["py", "o.py", "doctor", "--repo", "R"])
 
     def test_orquestador_inexistente(self):
-        codigo, texto = ejecutar_doctor("C:/no/existe/orquestrador.py", "R")
+        codigo, texto = run_doctor("C:/no/existe/orquestrador.py", "R")
         self.assertIsNone(codigo)
-        self.assertIn("No se encuentra", texto)
+        self.assertIn("not found at", texto)
 
     @patch("pipeline_mcp.core.diagnostics.subprocess.run")
-    def test_ejecuta_doctor(self, run):
+    def test_run_doctor(self, run):
         run.return_value = _cp(0, "todo ok", "")
         with tempfile.TemporaryDirectory() as tmp:
             orq = Path(tmp) / "orquestrador.py"
             orq.write_text("", encoding="utf-8")
-            self.assertEqual(ejecutar_doctor(str(orq), tmp), (0, "todo ok"))
+            self.assertEqual(run_doctor(str(orq), tmp), (0, "todo ok"))
         args, kwargs = run.call_args
         self.assertEqual(args[0][0], sys.executable)
         self.assertEqual(args[0][2:], ["doctor", "--repo", tmp])

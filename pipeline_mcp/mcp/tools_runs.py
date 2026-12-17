@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_mcp.core import execution
-from pipeline_mcp.core.diagnostics import ejecutar_doctor
+from pipeline_mcp.core.diagnostics import run_doctor
 from pipeline_mcp.mcp.common import (
     PROPIEDAD_ORQUESTRADOR,
     PROPIEDAD_REPO,
@@ -168,7 +168,7 @@ def herramienta_estado_proceso(argumentos: dict) -> dict:
 def herramienta_diagnostico(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     orquestrador = resolver_orquestrador(argumentos)
-    codigo, texto = ejecutar_doctor(orquestrador, repo)
+    codigo, texto = run_doctor(orquestrador, repo)
     if codigo is None:
         raise ErrorHerramienta(texto)
     return {

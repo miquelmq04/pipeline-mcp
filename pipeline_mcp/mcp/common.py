@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from pipeline_mcp.core.diagnostics import cargar_ajustes
+from pipeline_mcp.core.diagnostics import load_settings
 from pipeline_mcp.mcp.protocol import ErrorHerramienta
 
 VARIABLE_ORQUESTRADOR = "PIPELINE_ORQUESTRADOR"
@@ -55,7 +55,7 @@ def resolver_orquestrador(
         entorno.get(VARIABLE_ORQUESTRADOR)
     )
     if not candidato:
-        ajustes = cargar_ajustes(ruta_ajustes) or {}
+        ajustes = load_settings(ruta_ajustes) or {}
         candidato = _candidato(ajustes.get(CLAVE_AJUSTES_ORQUESTRADOR))
     if not candidato:
         raise ErrorHerramienta(

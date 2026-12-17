@@ -128,7 +128,7 @@ class TestHerramientasProcesos(unittest.TestCase):
     def test_diagnostico(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
-                "pipeline_mcp.mcp.tools_runs.ejecutar_doctor",
+                "pipeline_mcp.mcp.tools_runs.run_doctor",
                 return_value=(0, "todo ok"),
             ):
                 resultado = hp.herramienta_diagnostico(
@@ -144,7 +144,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                 )
 
             with patch(
-                "pipeline_mcp.mcp.tools_runs.ejecutar_doctor",
+                "pipeline_mcp.mcp.tools_runs.run_doctor",
                 return_value=(
                     None,
                     "No se encuentra orquestrador.py en: x",
