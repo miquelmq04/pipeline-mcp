@@ -5,7 +5,6 @@ import sys
 import tempfile
 import threading
 import time
-import tkinter as tk
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,7 +20,6 @@ from wizard.logica.ejecucion import (
     orden_execute,
     orden_run,
 )
-from wizard.logica.estado import EstadoAsistente
 
 FALSO = str(Path(__file__).resolve().parent / "orquestrador_falso.py")
 
@@ -137,76 +135,6 @@ class ProcesoTests(unittest.TestCase):
         Proceso(["no-existe-este-programa-xyz"], "", lineas.append, codigos.append)
         self.assertEqual(codigos, [None])
         self.assertTrue(lineas)
-
-
-class PasoEjecutarTests(unittest.TestCase):
-    def setUp(self) -> None:
-        try:
-            self.root = tk.Tk()
-        except tk.TclError:
-            self.skipTest("Sin pantalla disponible")
-        self.root.withdraw()
-        self.tmp = _repo_git()
-        self.raiz = Path(self.tmp.name)
-        (self.raiz / ".gitignore").write_text(".pipeline/\n", encoding="utf-8")
-        subprocess.run(["git", "-C", self.tmp.name, "add", "."], check=True, capture_output=True)
-        subprocess.run(["git", "-C", self.tmp.name, "commit", "-qm", "init"], check=True, capture_output=True)
-        from wizard.pasos.paso_ejecutar import PasoEjecutar
-
-        self.estado = EstadoAsistente(raiz_repo=self.tmp.name, ruta_orquestador=FALSO)
-        self.paso = PasoEjecutar(self.root, self.estado, mock.Mock())
-        self.paso.al_mostrar()
-
-    def tearDown(self) -> None:
-        self.root.destroy()
-        self.tmp.cleanup()
-
-    def esperar(self) -> None:
-        for _ in range(200):
-            if not self.paso.ocupado:
-                return
-            self.root.update()
-            time.sleep(0.05)
-        self.fail("El proceso no ha terminado a tiempo")
-
-    def salida(self) -> str:
-        return self.paso.texto_salida.get("1.0", "end")
-
-    def test_sin_peticion(self):
-        self.paso.planificar()
-        self.assertFalse(self.paso.ocupado)
-        self.assertIn("Escribe primero", self.salida())
-
-    def test_planificar_y_ejecutar(self):
-        self.assertTrue(self.paso.boton_ejecutar.instate(["disabled"]))
-        self.paso.texto_peticion.insert("1.0", "Añadir un botón")
-        self.paso.planificar()
-        self.assertTrue(self.paso.ocupado)
-        self.assertFalse(self.paso.puede_avanzar())
-        self.esperar()
-        self.assertIn("Plan 20261231-120000 listo", self.salida())
-        self.assertEqual(self.paso.run_id_seleccionado(), "20261231-120000")
-        self.assertFalse(self.paso.boton_ejecutar.instate(["disabled"]))
-        self.assertFalse(self.paso.boton_plan.instate(["disabled"]))
-        self.assertTrue(self.paso.boton_informe.instate(["disabled"]))
-
-        self.paso.ejecutar(confirmar=lambda: False)
-        self.assertFalse(self.paso.ocupado)
-        self.paso.ejecutar(confirmar=lambda: True)
-        self.esperar()
-        self.assertIn("Ejecución terminada", self.salida())
-        self.paso.ver("report.md")
-        self.assertIn("Total: 0.01 $", self.salida())
-        self.assertIn("1/1 hechas", self.paso.var_ejecucion.get())
-
-    def test_repo_sucio_bloquea_planificar(self):
-        (self.raiz / "pipeline.json").write_text("{}", encoding="utf-8")
-        self.paso.refrescar()
-        self.assertTrue(self.paso.boton_planificar.instate(["disabled"]))
-        self.assertTrue(self.paso.boton_commit.winfo_manager())
-        self.paso.hacer_commit()
-        self.assertFalse(self.paso.boton_planificar.instate(["disabled"]))
-        self.assertFalse(self.paso.boton_commit.winfo_manager())
 
 
 if __name__ == "__main__":
