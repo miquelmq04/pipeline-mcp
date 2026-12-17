@@ -1,0 +1,36 @@
+{
+  "_nota": "Copia aquest fitxer a l'arrel del projecte. Sense claus aquí. Director per subscripció (claude_cli) o per API (anthropic, clau PIPELINE_ANTHROPIC_KEY).",
+  "test_command": "py -m unittest -q",
+  "context_files": [
+    "CLAUDE.md",
+    "README.md"
+  ],
+  "planner": {
+    "provider": "claude_cli",
+    "model": "opus"
+  },
+  "executor": {
+    "provider": "openai_compat",
+    "model": "deepseek-v4-flash",
+    "base_url": "https://api.deepseek.com",
+    "key_env": "DEEPSEEK_API_KEY"
+  },
+  "prices_per_million": {
+    "_nota": "Dòlars per milió de tokens [entrada, sortida]. Comprova-ho a la web de cada proveïdor, canvien sovint.",
+    "claude-opus-5-5": [
+      4.0,
+      20.0
+    ],
+    "claude-sonnet-5-5": [
+      2.0,
+      10.0
+    ],
+    "deepseek-v4-flash": [
+      0.3,
+      1.2
+    ]
+  },
+  "max_issues": 8,
+  "max_attempts": 3,
+  "budget_usd": 3.0
+}
