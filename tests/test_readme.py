@@ -23,8 +23,12 @@ class TestReadme(unittest.TestCase):
         lines = [l for l in self.text.splitlines() if "ANTHROPIC_API_KEY" in l]
         self.assertLessEqual(len(lines), 1)
         for line in lines:
-            self.assertIn("nunca", line.lower())
+            self.assertIn("never", line.lower())
         self.assertLessEqual(self.text.count("ANTHROPIC_API_KEY"), 1)
+
+    def test_repository_url(self):
+        self.assertIn("https://github.com/miquelmq04/pipeline-mcp", self.text)
+        self.assertNotIn("<URL-del-repositorio>", self.text)
 
 
 if __name__ == "__main__":

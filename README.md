@@ -1,121 +1,135 @@
 # pipeline-mcp
 
-## Qué es
+## What it is
 
-pipeline-mcp es un servidor MCP que da a tu agente (Claude Code, Codex, Cursor…) herramientas para configurar y ejecutar el pipeline de `orquestrador.py` (skill pipeline-setup) en cualquier repositorio.
+pipeline-mcp is an MCP server that gives your coding agent (Claude Code, Codex, Cursor…) tools to set up and run the pipeline of `orquestrador.py` (from the pipeline-setup skill) in any repository.
 
-El agente hace de intermediario contigo: la directora (un modelo fuerte) planifica y revisa, y la ejecutora (un modelo barato) implementa cada issue.
+The agent acts as your intermediary: the planner (a strong model) plans and reviews, and the executor (a cheap model) implements each issue.
 
-Sin interfaz gráfica y sin dependencias: solo la biblioteca estándar de Python.
+There is no graphical interface and no dependencies: Python standard library only.
 
-## Requisitos
+## Requirements
 
-- Python 3.10 o más.
-- tkinter para `request_key` (en Linux puede hacer falta el paquete `python3-tk`).
+- Python 3.10 or later.
+- tkinter for `request_key` (on Linux you may need the `python3-tk` package).
 - git.
-- Un agente compatible con MCP.
-- El `orquestrador.py` de la skill pipeline-setup.
-- Para la directora: la suscripción de Claude con Claude Code instalado y la sesión iniciada, o una clave de API de Anthropic en `PIPELINE_ANTHROPIC_KEY` (usa siempre `PIPELINE_ANTHROPIC_KEY`; nunca `ANTHROPIC_API_KEY`).
-- Para la ejecutora: una clave de DeepSeek u otro proveedor compatible con OpenAI.
+- An MCP-compatible agent.
+- `orquestrador.py` from the pipeline-setup skill, which is not included in this package and must be downloaded separately.
+- For the planner: a Claude subscription with Claude Code installed and logged in, or an Anthropic API key in `PIPELINE_ANTHROPIC_KEY`. Always use `PIPELINE_ANTHROPIC_KEY` for Anthropic keys; never `ANTHROPIC_API_KEY`.
+- For the executor: a DeepSeek key or another OpenAI-compatible provider.
 
-## Instalación
+## Installation
 
-Recomendado con pipx:
-
-```bash
-pipx install git+<URL-del-repositorio>
-```
-
-Con pip:
+Recommended with pipx:
 
 ```bash
-pip install git+<URL-del-repositorio>
+pipx install git+https://github.com/miquelmq04/pipeline-mcp
 ```
 
-Desde una copia local:
+With pip:
+
+```bash
+pip install git+https://github.com/miquelmq04/pipeline-mcp
+```
+
+From a local clone:
 
 ```bash
 pip install .
 ```
 
-Después tendrás la orden `pipeline-mcp`; comprueba la versión con:
+After installing you get the `pipeline-mcp` command; check it with:
 
 ```bash
 pipeline-mcp --version
 ```
 
-No hace falta clonar el repositorio ni usar `PYTHONPATH`.
+No `PYTHONPATH` is needed.
 
-## Registro en tu agente
+## Registering it in your agent
 
 Claude Code:
 
 ```bash
-claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=/ruta/a/orquestrador.py -- pipeline-mcp
+claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp
 ```
 
-Codex, en `~/.codex/config.toml`:
+Note for Windows PowerShell 5.1: a bare `--` is swallowed, so quote it:
+
+```powershell
+claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=C:/path/to/orquestrador.py '--' pipeline-mcp
+```
+
+Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.pipeline]
 command = "pipeline-mcp"
-env = { PIPELINE_ORCHESTRATOR = "/ruta/a/orquestrador.py" }
+env = { PIPELINE_ORCHESTRATOR = "/path/to/orquestrador.py" }
 ```
 
-Cursor, en `~/.cursor/mcp.json`:
+Cursor, in `~/.cursor/mcp.json`:
 
 ```json
-{"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORCHESTRATOR": "/ruta/a/orquestrador.py"}}}}
+{"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORCHESTRATOR": "/path/to/orquestrador.py"}}}}
 ```
 
-En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orchestrator /ruta/a/orquestrador.py` o «orchestrator_path» en `~/.pipeline-mcp.json`.
+Instead of the environment variable, you can also use `pipeline-mcp --orchestrator /path/to/orquestrador.py` or `"orchestrator_path"` in `~/.pipeline-mcp.json`.
 
-## Herramientas
+## Tools
 
-| Herramienta | Qué hace |
+| Tool | What it does |
 | --- | --- |
-| `check_requirements` | Comprueba que la carpeta exista, sea un repositorio git y tenga commit inicial. |
-| `create_initial_commit` | Crea el primer commit si falta. |
-| `check_claude_session` | Dice si Claude Code está instalado y con sesión iniciada, sin datos de la cuenta. |
-| `detect_tests` | Detecta la orden de tests del proyecto. |
-| `write_config` | Escribe `pipeline.json` y, si no existe, `CLAUDE.md`. |
-| `keys_status` | Qué variables de clave hacen falta y si están definidas, nunca sus valores. |
-| `prepare_env` | Añade `.env` a `.gitignore` si hace falta. |
-| `request_key` | Abre una ventana local con el campo enmascarado y guarda la clave en `.env`. |
-| `diagnose` | Ejecuta `orquestrador.py doctor`. |
-| `plan` | Lanza `run --plan-only` en segundo plano. |
-| `execute` | Lanza `execute <id>` en segundo plano. |
-| `process_status` | Si ha terminado, el código de salida, el `run_id` y las últimas líneas. |
-| `list_runs` | Lista las ejecuciones del repositorio. |
-| `read_plan` | Devuelve el plan de una ejecución. |
-| `read_report` | Devuelve el informe de una ejecución. |
+| `check_requirements` | Checks that the folder exists, is a git repository and has an initial commit; returns `all_ok`, `root`, `checks`. |
+| `create_initial_commit` | Creates the first commit if it is missing; returns `created`, `message`. |
+| `check_claude_session` | Whether Claude Code is installed and logged in, without account data; returns `installed`, `logged_in`, `method`. |
+| `detect_tests` | Detects the project's test command; returns `test_command`, `found`. |
+| `write_config` | Writes `pipeline.json` and, if missing, `CLAUDE.md`; does not overwrite `pipeline.json` unless `overwrite: true`; returns `written`, `required_variables`, `uses_subscription`. |
+| `keys_status` | Which key variables are needed and whether they are defined, never their values. |
+| `prepare_env` | Adds `.env` to `.gitignore` if needed; returns `added`, `env_ignored`. |
+| `request_key` | Opens a local window with a masked field and saves the key to `.env`; returns status `saved`, `cancelled` or `error`. |
+| `diagnose` | Runs `orquestrador.py doctor`; returns `exit_code`, `ok`, `output`. |
+| `plan` | Launches `run --plan-only` in the background; returns `process`. |
+| `execute` | Launches `execute <run_id>` in the background; returns `process`. |
+| `process_status` | Finished, `exit_code`, `run_id` and `last_lines`. |
+| `list_runs` | Lists the repository's runs. |
+| `read_plan` | Returns the plan of a run. |
+| `read_report` | Returns the report of a run. |
 
-## Cómo se trabaja
+## How to work with it
 
-> Configura el pipeline en C:/proyectos/mi-app y planifica: añadir exportación a CSV del listado de clientes.
+> Set up the pipeline in C:/projects/my-app and plan: add CSV export to the customer list.
 
-1. El agente comprueba los requisitos y la sesión de Claude.
-2. Escribe la configuración.
-3. Prepara el `.env` y te pide la clave con `request_key` (la escribes tú, en la ventana).
-4. Ejecuta el diagnóstico.
-5. Planifica.
-6. Revisas el plan con el agente (`read_plan`).
-7. Ejecuta y sigues el proceso con `process_status`.
-8. Lee el informe.
-9. Revisas la rama `ia/<id>` y la fusionas tú.
+1. The agent checks the requirements and the Claude session.
+2. It writes the configuration.
+3. It prepares `.env` and asks for the key with `request_key` (you type it in the window).
+4. It runs the diagnostics.
+5. It plans.
+6. You review the plan with the agent (`read_plan`).
+7. It executes and you follow the process with `process_status`.
+8. It reads the report.
+9. You review the `ia/<id>` branch and merge it yourself.
 
-## Seguridad
+## Security
 
-- Las claves nunca pasan por el agente: ninguna herramienta las recibe ni las devuelve; solo `request_key` las pide en una ventana local y las escribe en `.env` si git lo ignora.
-- Planifica siempre con `--plan-only`.
-- Nunca se hace push ni merge: la fusión la haces tú.
+- Keys never go through the agent: no tool receives or returns them; only `request_key` asks for them in a local window and writes them to `.env` if git ignores it.
+- It always plans with `--plan-only`.
+- It never pushes or merges; you do the merge.
 
-## Coste orientativo
+## Approximate cost
 
-En las pruebas, entre 0,01 y 0,30 $ de ejecutora por funcionalidad; el de la directora depende de si usas suscripción o API. `budget_usd` en `pipeline.json` pone un límite.
+In tests, between $0.01 and $0.30 of executor per feature; the planner's cost depends on whether you use subscription or API. `budget_usd` in `pipeline.json` sets a limit.
 
-## Consejos
+## Tips
 
-- Pide funcionalidades concretas.
-- Mejor issues pequeñas.
-- Con DeepSeek, `write_config` ya pone `max_tokens` 32000.
+- Ask for concrete features.
+- Small issues work better.
+- With DeepSeek, `write_config` already sets `max_tokens` 32000.
+
+## Development
+
+Run the tests with `py -m unittest -q` on Windows or `python -m unittest -q` elsewhere; no dependencies needed.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
