@@ -3,17 +3,30 @@ from tkinter import ttk
 
 from wizard.logica.estado import EstadoAsistente
 from wizard.logica.navegacion import Navegador
-from wizard.pasos.base import Paso, PasoEnConstruccion
+from wizard.pasos.base import Paso
+from wizard.pasos.paso_archivos import PasoArchivos
+from wizard.pasos.paso_claves import PasoClaves
+from wizard.pasos.paso_diagnostico import PasoDiagnostico
+from wizard.pasos.paso_modelos import PasoModelos
 from wizard.pasos.paso_repositorio import PasoRepositorio
+from wizard.pasos.paso_tests import PasoTests
 
-PASOS: list[type[Paso]] = [PasoRepositorio, PasoEnConstruccion]
+PASOS: list[type[Paso]] = [
+    PasoRepositorio,
+    PasoModelos,
+    PasoTests,
+    PasoArchivos,
+    PasoClaves,
+    PasoDiagnostico,
+]
 
 
 class Asistente(tk.Tk):
     def __init__(self, pasos: list[type[Paso]] | None = None) -> None:
         super().__init__()
         self.title("Asistente del pipeline")
-        self.geometry("720x480")
+        self.geometry("800x680")
+        self.minsize(720, 600)
         clases = pasos if pasos is not None else PASOS
         self.estado = EstadoAsistente()
         self.navegador = Navegador(len(clases))
@@ -68,13 +81,17 @@ class Asistente(tk.Tk):
             self.boton_anterior.state(["disabled"])
         else:
             self.boton_anterior.state(["!disabled"])
-        if self.navegador.es_ultimo or not self.paso_actual.puede_avanzar():
-            self.boton_siguiente.state(["disabled"])
-        else:
+        self.boton_siguiente.config(text="Finalizar" if self.navegador.es_ultimo else "Siguiente >")
+        if self.paso_actual.puede_avanzar():
             self.boton_siguiente.state(["!disabled"])
+        else:
+            self.boton_siguiente.state(["disabled"])
 
     def ir_siguiente(self) -> None:
-        if self.navegador.es_ultimo or not self.paso_actual.puede_avanzar():
+        if not self.paso_actual.puede_avanzar():
+            return
+        if self.navegador.es_ultimo:
+            self.destroy()
             return
         self.navegador.avanzar()
         self.mostrar_paso_actual()

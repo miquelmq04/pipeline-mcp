@@ -133,6 +133,27 @@ class GenerarPipelineTests(unittest.TestCase):
         )
         self.assertNotIn("api_key", datos["executor"])
 
+    def test_deepseek_recibe_max_tokens(self):
+        executor = {
+            "provider": "openai_compat",
+            "model": "deepseek-v4-flash",
+            "base_url": "https://api.deepseek.com",
+            "key_env": "DEEPSEEK_API_KEY",
+        }
+        datos = generar_pipeline("", {"provider": "claude_cli", "model": "opus"}, executor, {}, 3)
+        self.assertEqual(datos["executor"]["max_tokens"], 32000)
+        self.assertNotIn("max_tokens", datos["planner"])
+
+    def test_otro_proveedor_sin_max_tokens(self):
+        executor = {
+            "provider": "openai_compat",
+            "model": "x/y",
+            "base_url": "https://openrouter.ai/api/v1",
+            "key_env": "OPENROUTER_API_KEY",
+        }
+        datos = generar_pipeline("", {"provider": "claude_cli", "model": "opus"}, executor, {}, 3)
+        self.assertNotIn("max_tokens", datos["executor"])
+
     def test_pipeline_a_texto(self):
         texto = pipeline_a_texto({"a": 1, "b": "ñ"})
         self.assertTrue(texto.endswith("\n"))

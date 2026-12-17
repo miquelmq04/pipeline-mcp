@@ -65,11 +65,18 @@ def leer_numero(texto: str, minimo_exclusivo: bool = False) -> float | None:
     return numero
 
 
-CLAVES_PERMITIDAS = ("provider", "model", "base_url", "key_env", "command")
+CLAVES_PERMITIDAS = ("provider", "model", "base_url", "key_env", "command", "max_tokens")
+
+# DeepSeek razona por defecto y el razonamiento cuenta para max_tokens: con el
+# límite de 8000 del orquestador las issues grandes se quedan cortadas.
+MAX_TOKENS_DEEPSEEK = 32000
 
 
 def _limpiar_config(config: dict) -> dict:
-    return {clave: config[clave] for clave in CLAVES_PERMITIDAS if clave in config}
+    limpio = {clave: config[clave] for clave in CLAVES_PERMITIDAS if clave in config}
+    if "max_tokens" not in limpio and "api.deepseek.com" in str(limpio.get("base_url", "")):
+        limpio["max_tokens"] = MAX_TOKENS_DEEPSEEK
+    return limpio
 
 
 def generar_pipeline(
