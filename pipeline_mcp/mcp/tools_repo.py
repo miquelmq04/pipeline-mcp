@@ -68,7 +68,7 @@ def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
 
 def herramienta_detectar_tests(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    orden = config.detectar_orden_tests(repo)
+    orden = config.detect_test_command(repo)
     return {"test_command": orden, "encontrado": bool(orden)}
 
 
@@ -83,16 +83,16 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
         if errores:
             raise ErrorHerramienta(nombre + ": " + " ".join(errores))
     test_command = str(argumentos.get("test_command") or "")
-    budget = config.leer_numero(
-        str(argumentos.get("budget_usd", 3.0)), minimo_exclusivo=True
+    budget = config.read_number(
+        str(argumentos.get("budget_usd", 3.0)), exclusive_minimum=True
     )
     if budget is None:
         raise ErrorHerramienta("budget_usd debe ser un número mayor que 0.")
-    precios = argumentos.get("precios") or config.precios_por_defecto()
+    precios = argumentos.get("precios") or config.default_prices()
     context_files = argumentos.get("context_files")
     sobrescribir = argumentos.get("sobrescribir") is True
     try:
-        datos = config.generar_pipeline(
+        datos = config.build_pipeline(
             test_command, planner, executor, precios, budget, context_files
         )
     except (TypeError, ValueError, AttributeError):
@@ -101,10 +101,10 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
         )
     nombre = str(argumentos.get("nombre_proyecto") or Path(repo).name)
     try:
-        escritos = config.escribir_archivos(
+        escritos = config.write_files(
             repo,
-            config.pipeline_a_texto(datos),
-            config.plantilla_claude_md(nombre, test_command),
+            config.pipeline_to_text(datos),
+            config.claude_md_template(nombre, test_command),
             sobrescribir,
         )
     except FileExistsError:

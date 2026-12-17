@@ -3,9 +3,9 @@ import sys
 from pathlib import Path
 
 
-def detectar_orden_tests(raiz: str, plataforma: str | None = None) -> str:
-    plataforma = plataforma or sys.platform
-    p = Path(raiz)
+def detect_test_command(root: str, platform: str | None = None) -> str:
+    platform = platform or sys.platform
+    p = Path(root)
 
     package_json = p / "package.json"
     if package_json.exists():
@@ -28,24 +28,24 @@ def detectar_orden_tests(raiz: str, plataforma: str | None = None) -> str:
     pyproject = p / "pyproject.toml"
     if pyproject.exists():
         try:
-            texto = pyproject.read_text(encoding="utf-8", errors="replace")
+            text = pyproject.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            texto = ""
-        if "[tool.pytest" in texto:
+            text = ""
+        if "[tool.pytest" in text:
             return "pytest"
 
     if (p / "go.mod").exists():
         return "go test ./..."
 
     if (p / "tests").is_dir() or any(p.glob("test_*.py")):
-        if plataforma.startswith("win"):
+        if platform.startswith("win"):
             return "py -m unittest -q"
         return "python -m unittest -q"
 
     return ""
 
 
-def precios_por_defecto() -> dict:
+def default_prices() -> dict:
     return {
         "claude-opus-5-5": [4.0, 20.0],
         "claude-sonnet-5-5": [2.0, 10.0],
@@ -53,37 +53,37 @@ def precios_por_defecto() -> dict:
     }
 
 
-def leer_numero(texto: str, minimo_exclusivo: bool = False) -> float | None:
+def read_number(text: str, exclusive_minimum: bool = False) -> float | None:
     try:
-        numero = float(texto.strip().replace(",", "."))
+        number = float(text.strip().replace(",", "."))
     except (ValueError, AttributeError):
         return None
-    if numero < 0:
+    if number < 0:
         return None
-    if minimo_exclusivo and numero <= 0:
+    if exclusive_minimum and number <= 0:
         return None
-    return numero
+    return number
 
 
-CLAVES_PERMITIDAS = ("provider", "model", "base_url", "key_env", "command", "max_tokens")
+ALLOWED_KEYS = ("provider", "model", "base_url", "key_env", "command", "max_tokens")
 
-# DeepSeek razona por defecto y el razonamiento cuenta para max_tokens: con el
-# límite de 8000 del orquestador las issues grandes se quedan cortadas.
+# DeepSeek reasons by default and the reasoning counts towards max_tokens: with the
+# orchestrator's 8000 limit, large issues get cut off.
 MAX_TOKENS_DEEPSEEK = 32000
 
 
-def _limpiar_config(config: dict) -> dict:
-    limpio = {clave: config[clave] for clave in CLAVES_PERMITIDAS if clave in config}
-    if "max_tokens" not in limpio and "api.deepseek.com" in str(limpio.get("base_url", "")):
-        limpio["max_tokens"] = MAX_TOKENS_DEEPSEEK
-    return limpio
+def _clean_config(config: dict) -> dict:
+    clean = {key: config[key] for key in ALLOWED_KEYS if key in config}
+    if "max_tokens" not in clean and "api.deepseek.com" in str(clean.get("base_url", "")):
+        clean["max_tokens"] = MAX_TOKENS_DEEPSEEK
+    return clean
 
 
-def generar_pipeline(
+def build_pipeline(
     test_command: str,
     planner: dict,
     executor: dict,
-    precios: dict,
+    prices: dict,
     budget_usd: float,
     context_files: list[str] | None = None,
 ) -> dict:
@@ -92,10 +92,10 @@ def generar_pipeline(
     return {
         "test_command": test_command.strip(),
         "context_files": list(context_files),
-        "planner": _limpiar_config(planner),
-        "executor": _limpiar_config(executor),
+        "planner": _clean_config(planner),
+        "executor": _clean_config(executor),
         "prices_per_million": {
-            modelo: [float(a), float(b)] for modelo, (a, b) in precios.items()
+            model: [float(a), float(b)] for model, (a, b) in prices.items()
         },
         "max_issues": 8,
         "max_attempts": 3,
@@ -103,58 +103,58 @@ def generar_pipeline(
     }
 
 
-def pipeline_a_texto(datos: dict) -> str:
-    return json.dumps(datos, indent=2, ensure_ascii=False) + "\n"
+def pipeline_to_text(data: dict) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def plantilla_claude_md(nombre_proyecto: str, test_command: str) -> str:
-    orden = test_command.strip() if test_command and test_command.strip() else "(escribe aquí la orden de tests)"
+def claude_md_template(project_name: str, test_command: str) -> str:
+    command = test_command.strip() if test_command and test_command.strip() else "(write the test command here)"
     return (
-        f"# {nombre_proyecto}\n"
+        f"# {project_name}\n"
         "\n"
-        "## Qué hace\n"
-        "Describe en dos o tres frases qué hace el proyecto.\n"
+        "## What it does\n"
+        "Describe in two or three sentences what the project does.\n"
         "\n"
-        "## Estructura\n"
-        "Explica cómo están organizadas las carpetas y los archivos principales.\n"
+        "## Structure\n"
+        "Explain how the folders and main files are organised.\n"
         "\n"
-        "## Convenciones\n"
-        "Anota el estilo de código, los nombres y las reglas que conviene respetar.\n"
+        "## Conventions\n"
+        "Note the code style, naming and rules to follow.\n"
         "\n"
         "## Tests\n"
-        f"Orden de tests: {orden}\n"
+        f"Test command: {command}\n"
     )
 
 
-def existe_pipeline(raiz: str) -> bool:
-    return (Path(raiz) / "pipeline.json").exists()
+def pipeline_exists(root: str) -> bool:
+    return (Path(root) / "pipeline.json").exists()
 
 
-def existe_claude_md(raiz: str) -> bool:
-    return (Path(raiz) / "CLAUDE.md").exists()
+def claude_md_exists(root: str) -> bool:
+    return (Path(root) / "CLAUDE.md").exists()
 
 
-def escribir_archivos(
-    raiz: str,
-    texto_pipeline: str,
-    texto_claude_md: str | None = None,
-    sobrescribir: bool = False,
+def write_files(
+    root: str,
+    pipeline_text: str,
+    claude_md_text: str | None = None,
+    overwrite: bool = False,
 ) -> list[str]:
-    p = Path(raiz)
-    ruta_pipeline = p / "pipeline.json"
-    if ruta_pipeline.exists() and not sobrescribir:
-        raise FileExistsError(str(ruta_pipeline))
+    p = Path(root)
+    pipeline_path = p / "pipeline.json"
+    if pipeline_path.exists() and not overwrite:
+        raise FileExistsError(str(pipeline_path))
 
-    escritas = []
-    with open(ruta_pipeline, "w", encoding="utf-8", newline="\n") as f:
-        f.write(texto_pipeline)
-    escritas.append(str(ruta_pipeline))
+    written = []
+    with open(pipeline_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(pipeline_text)
+    written.append(str(pipeline_path))
 
-    if texto_claude_md is not None:
-        ruta_claude_md = p / "CLAUDE.md"
-        if not ruta_claude_md.exists():
-            with open(ruta_claude_md, "w", encoding="utf-8", newline="\n") as f:
-                f.write(texto_claude_md)
-            escritas.append(str(ruta_claude_md))
+    if claude_md_text is not None:
+        claude_md_path = p / "CLAUDE.md"
+        if not claude_md_path.exists():
+            with open(claude_md_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(claude_md_text)
+            written.append(str(claude_md_path))
 
-    return escritas
+    return written
