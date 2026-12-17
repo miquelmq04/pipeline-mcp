@@ -1,5 +1,5 @@
 from pipeline_mcp.mcp import tools_repo, tools_keys, tools_runs
-from pipeline_mcp.mcp.protocol import Herramienta
+from pipeline_mcp.mcp.protocol import Tool
 
 NOMBRES = (
     "comprobar_requisitos",
@@ -20,13 +20,13 @@ NOMBRES = (
 )
 
 
-def todas() -> list[Herramienta]:
+def todas() -> list[Tool]:
     lista = [
         *tools_repo.HERRAMIENTAS,
         *tools_keys.HERRAMIENTAS,
         *tools_runs.HERRAMIENTAS,
     ]
-    nombres = [h.nombre for h in lista]
+    nombres = [h.name for h in lista]
     if len(set(nombres)) != len(nombres):
         raise RuntimeError("Hay herramientas con el nombre repetido.")
     return lista

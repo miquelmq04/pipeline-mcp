@@ -6,7 +6,7 @@ from pathlib import Path
 from pipeline_mcp.core import environment, models
 from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
 from pipeline_mcp.mcp.key_dialog import CANCELADA, GUARDADA, validar_variable
-from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
+from pipeline_mcp.mcp.protocol import ToolError, Tool
 
 RAIZ_PROYECTO = str(Path(__file__).resolve().parents[2])
 TIEMPO_DIALOGO = 600
@@ -33,7 +33,7 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
         or not all(isinstance(v, str) for v in variables)
     ):
         if configs is None:
-            raise ErrorHerramienta(
+            raise ToolError(
                 "No hay pipeline.json en el repositorio: escribe antes la configuración o pasa «variables»."
             )
         variables = models.required_variables(*configs)
@@ -87,7 +87,7 @@ def herramienta_pedir_clave(argumentos: dict) -> dict:
     variable = str(argumentos["variable"]).strip()
     error = validar_variable(variable)
     if error:
-        raise ErrorHerramienta(error)
+        raise ToolError(error)
     try:
         r = lanzar_dialogo(repo, variable)
     except subprocess.TimeoutExpired:
@@ -114,14 +114,14 @@ def herramienta_pedir_clave(argumentos: dict) -> dict:
 
 
 HERRAMIENTAS = [
-    Herramienta(
-        nombre="estado_claves",
-        descripcion=(
+    Tool(
+        name="estado_claves",
+        description=(
             "Indica qué variables de entorno necesita el pipeline del repositorio y si ya están "
             "definidas, sin mostrar nunca sus valores. Si se omite «variables», las deduce de "
             "pipeline.json."
         ),
-        esquema=esquema(
+        input_schema=esquema(
             {
                 "repo": PROPIEDAD_REPO,
                 "variables": {
@@ -132,25 +132,25 @@ HERRAMIENTAS = [
             },
             ["repo"],
         ),
-        funcion=herramienta_estado_claves,
+        handler=herramienta_estado_claves,
     ),
-    Herramienta(
-        nombre="preparar_env",
-        descripcion=(
+    Tool(
+        name="preparar_env",
+        description=(
             "Añade .env a .gitignore del repositorio para que las claves no se suban al control "
             "de versiones. Devuelve si se ha añadido la entrada y si .env queda ignorado."
         ),
-        esquema=esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
-        funcion=herramienta_preparar_env,
+        input_schema=esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        handler=herramienta_preparar_env,
     ),
-    Herramienta(
-        nombre="pedir_clave",
-        descripcion=(
+    Tool(
+        name="pedir_clave",
+        description=(
             "Abre una ventana en el ordenador de la persona para que escriba el valor de una "
             "variable de entorno. El agente nunca ve la clave y nunca debe pedírsela por el chat: "
             "usa esta herramienta. Devuelve un estado: guardada, cancelada o error."
         ),
-        esquema=esquema(
+        input_schema=esquema(
             {
                 "repo": PROPIEDAD_REPO,
                 "variable": {
@@ -160,6 +160,6 @@ HERRAMIENTAS = [
             },
             ["repo", "variable"],
         ),
-        funcion=herramienta_pedir_clave,
+        handler=herramienta_pedir_clave,
     ),
 ]

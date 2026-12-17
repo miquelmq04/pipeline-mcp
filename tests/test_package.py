@@ -15,9 +15,9 @@ class PaqueteTest(unittest.TestCase):
 
     def test_protocolo_usa_version_del_paquete(self):
         import pipeline_mcp
-        from pipeline_mcp.mcp.protocol import VERSION_SERVIDOR
+        from pipeline_mcp.mcp.protocol import SERVER_VERSION
 
-        self.assertEqual(VERSION_SERVIDOR, pipeline_mcp.__version__)
+        self.assertEqual(SERVER_VERSION, pipeline_mcp.__version__)
 
 
 if __name__ == "__main__":

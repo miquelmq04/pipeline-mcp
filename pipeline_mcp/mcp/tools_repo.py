@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pipeline_mcp.core import config, models, requirements
 from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
-from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
+from pipeline_mcp.mcp.protocol import ToolError, Tool
 
 
 def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
@@ -26,12 +26,12 @@ def herramienta_crear_commit_inicial(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     comprobacion_git = requirements.check_git_repo(repo)
     if not comprobacion_git.ok:
-        raise ErrorHerramienta(comprobacion_git.detail)
+        raise ToolError(comprobacion_git.detail)
     if requirements.check_first_commit(repo).ok:
         return {"creado": False, "mensaje": "El repositorio ya tiene commits."}
     ok, mensaje = requirements.create_initial_commit(repo)
     if not ok:
-        raise ErrorHerramienta(mensaje)
+        raise ToolError(mensaje)
     return {"creado": True, "mensaje": mensaje}
 
 
@@ -50,7 +50,7 @@ def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
             stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
-        raise ErrorHerramienta("«claude auth status» no ha respondido a tiempo.")
+        raise ToolError("«claude auth status» no ha respondido a tiempo.")
     except (FileNotFoundError, OSError):
         return {"instalado": False, "sesion_iniciada": False, "metodo": None}
     try:
@@ -77,17 +77,17 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
     planner = argumentos["planner"]
     executor = argumentos["executor"]
     if not isinstance(planner, dict) or not isinstance(executor, dict):
-        raise ErrorHerramienta("planner y executor deben ser objetos.")
+        raise ToolError("planner y executor deben ser objetos.")
     for nombre, cfg in (("planner", planner), ("executor", executor)):
         errores = models.validate_config(cfg)
         if errores:
-            raise ErrorHerramienta(nombre + ": " + " ".join(errores))
+            raise ToolError(nombre + ": " + " ".join(errores))
     test_command = str(argumentos.get("test_command") or "")
     budget = config.read_number(
         str(argumentos.get("budget_usd", 3.0)), exclusive_minimum=True
     )
     if budget is None:
-        raise ErrorHerramienta("budget_usd debe ser un número mayor que 0.")
+        raise ToolError("budget_usd debe ser un número mayor que 0.")
     precios = argumentos.get("precios") or config.default_prices()
     context_files = argumentos.get("context_files")
     sobrescribir = argumentos.get("sobrescribir") is True
@@ -96,7 +96,7 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
             test_command, planner, executor, precios, budget, context_files
         )
     except (TypeError, ValueError, AttributeError):
-        raise ErrorHerramienta(
+        raise ToolError(
             "precios no válidos: deben ser {modelo: [entrada, salida]} en dólares por millón de tokens."
         )
     nombre = str(argumentos.get("nombre_proyecto") or Path(repo).name)
@@ -108,7 +108,7 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
             sobrescribir,
         )
     except FileExistsError:
-        raise ErrorHerramienta(
+        raise ToolError(
             "Ya existe pipeline.json. Vuelve a llamar con sobrescribir: true solo si la persona quiere reemplazarlo."
         )
     return {
@@ -118,32 +118,32 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
     }
 
 
-HERRAMIENTAS: list[Herramienta] = [
-    Herramienta(
+HERRAMIENTAS: list[Tool] = [
+    Tool(
         "comprobar_requisitos",
         "Comprueba los requisitos del repositorio (que la carpeta exista, que sea un repositorio git y que tenga commit inicial). Úsala antes de configurar el pipeline o cuando necesites saber qué falta. Devuelve todo_correcto, la raíz del repositorio si todo está correcto y la lista de comprobaciones con nombre, ok y detalle.",
         esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
         herramienta_comprobar_requisitos,
     ),
-    Herramienta(
+    Tool(
         "crear_commit_inicial",
         "Crea el commit inicial en un repositorio git que todavía no tiene commits. Úsala cuando comprobar_requisitos indique que falta el primer commit; si el repositorio ya tiene commits no hace nada. Devuelve creado (true si se ha creado el commit) y un mensaje.",
         esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
         herramienta_crear_commit_inicial,
     ),
-    Herramienta(
+    Tool(
         "comprobar_sesion_claude",
         "Comprueba si la CLI de Claude está instalada y si hay una sesión iniciada. Úsala para saber si un provider claude_cli puede funcionar con suscripción. Devuelve instalado, sesion_iniciada y metodo (por ejemplo claude.ai), sin datos personales.",
         esquema({}),
         herramienta_comprobar_sesion_claude,
     ),
-    Herramienta(
+    Tool(
         "detectar_tests",
         "Detecta el comando de tests del repositorio (pytest, npm test, etc.). Úsala para elegir test_command antes de escribir la configuración. Devuelve test_command (cadena vacía si no se detecta) y encontrado.",
         esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
         herramienta_detectar_tests,
     ),
-    Herramienta(
+    Tool(
         "escribir_configuracion",
         "Crea pipeline.json con la configuración del pipeline y crea CLAUDE.md solo si no existe. No sobrescribe pipeline.json salvo que se pase sobrescribir: true. Para Anthropic por API se usa key_env PIPELINE_ANTHROPIC_KEY. Úsala cuando ya tengas un planner y un executor válidos. Devuelve los archivos escritos, las variables de clave necesarias (variables_necesarias) y si se usa suscripción (usa_suscripcion).",
         esquema(

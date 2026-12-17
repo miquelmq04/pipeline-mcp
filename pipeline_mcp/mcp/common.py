@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from pipeline_mcp.core.diagnostics import load_settings
-from pipeline_mcp.mcp.protocol import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ToolError
 
 VARIABLE_ORQUESTRADOR = "PIPELINE_ORQUESTRADOR"
 CLAVE_AJUSTES_ORQUESTRADOR = "ruta_orquestador"
@@ -31,10 +31,10 @@ def esquema(propiedades: dict, requeridos: list[str] | None = None) -> dict:
 def ruta_repo(argumentos: dict) -> str:
     repo = argumentos.get("repo")
     if not isinstance(repo, str) or not repo.strip():
-        raise ErrorHerramienta("Falta el argumento «repo» (ruta del repositorio).")
+        raise ToolError("Falta el argumento «repo» (ruta del repositorio).")
     p = Path(repo.strip()).expanduser()
     if not p.is_dir():
-        raise ErrorHerramienta(f"La carpeta no existe: {repo}")
+        raise ToolError(f"La carpeta no existe: {repo}")
     return str(p.resolve())
 
 
@@ -58,12 +58,12 @@ def resolver_orquestrador(
         ajustes = load_settings(ruta_ajustes) or {}
         candidato = _candidato(ajustes.get(CLAVE_AJUSTES_ORQUESTRADOR))
     if not candidato:
-        raise ErrorHerramienta(
+        raise ToolError(
             "No se sabe dónde está orquestrador.py: pásalo en el argumento "
             "«orquestrador», define la variable PIPELINE_ORQUESTRADOR o guarda "
             "«ruta_orquestador» en ~/.pipeline-wizard.json."
         )
     ruta = Path(candidato).expanduser()
     if not ruta.is_file():
-        raise ErrorHerramienta(f"No se encuentra orquestrador.py en: {candidato}")
+        raise ToolError(f"No se encuentra orquestrador.py en: {candidato}")
     return str(ruta.resolve())

@@ -1,4 +1,4 @@
-"""Protocolo JSON-RPC 2.0 por stdio para el servidor MCP del pipeline."""
+"""JSON-RPC 2.0 over stdio for the pipeline MCP server."""
 
 import json
 import sys
@@ -7,128 +7,128 @@ from typing import Callable, TextIO
 
 from pipeline_mcp import __version__
 
-VERSION_PROTOCOLO = "2025-06-18"
-NOMBRE_SERVIDOR = "pipeline"
-VERSION_SERVIDOR = __version__
+PROTOCOL_VERSION = "2025-06-18"
+SERVER_NAME = "pipeline"
+SERVER_VERSION = __version__
 
 
-class ErrorHerramienta(Exception):
-    """Error previsto de una herramienta; el mensaje se devuelve tal cual al agente."""
+class ToolError(Exception):
+    """Expected tool error; its message is returned to the agent as is."""
 
 
 @dataclass(frozen=True)
-class Herramienta:
-    nombre: str
-    descripcion: str
-    esquema: dict
-    funcion: Callable[[dict], dict]
+class Tool:
+    name: str
+    description: str
+    input_schema: dict
+    handler: Callable[[dict], dict]
 
 
-def _respuesta(id_, resultado: dict) -> dict:
-    return {"jsonrpc": "2.0", "id": id_, "result": resultado}
+def _response(id_, result: dict) -> dict:
+    return {"jsonrpc": "2.0", "id": id_, "result": result}
 
 
-def _error(id_, codigo: int, mensaje: str) -> dict:
-    return {"jsonrpc": "2.0", "id": id_, "error": {"code": codigo, "message": mensaje}}
+def _error(id_, code: int, message: str) -> dict:
+    return {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message}}
 
 
-def _resultado_herramienta(texto: str, es_error: bool = False) -> dict:
-    resultado = {"content": [{"type": "text", "text": texto}]}
-    if es_error:
-        resultado["isError"] = True
-    return resultado
+def _tool_result(text: str, is_error: bool = False) -> dict:
+    result = {"content": [{"type": "text", "text": text}]}
+    if is_error:
+        result["isError"] = True
+    return result
 
 
-def llamar_herramienta(params: dict, herramientas: list[Herramienta]) -> dict:
-    nombre = params.get("name")
-    if not isinstance(nombre, str) or not nombre:
-        return _resultado_herramienta("Falta el nombre de la herramienta.", True)
+def call_tool(params: dict, tools: list[Tool]) -> dict:
+    name = params.get("name")
+    if not isinstance(name, str) or not name:
+        return _tool_result("Missing tool name.", True)
 
-    herramienta = next((h for h in herramientas if h.nombre == nombre), None)
-    if herramienta is None:
-        return _resultado_herramienta(f"Herramienta desconocida: {nombre}", True)
+    tool = next((t for t in tools if t.name == name), None)
+    if tool is None:
+        return _tool_result(f"Unknown tool: {name}", True)
 
-    argumentos = params.get("arguments") or {}
-    if not isinstance(argumentos, dict):
-        return _resultado_herramienta("Los argumentos deben ser un objeto JSON.", True)
+    arguments = params.get("arguments") or {}
+    if not isinstance(arguments, dict):
+        return _tool_result("Arguments must be a JSON object.", True)
 
-    faltan = [
-        requerido
-        for requerido in herramienta.esquema.get("required", [])
-        if argumentos.get(requerido) is None
+    missing = [
+        required
+        for required in tool.input_schema.get("required", [])
+        if arguments.get(required) is None
     ]
-    if faltan:
-        return _resultado_herramienta("Faltan argumentos: " + ", ".join(faltan), True)
+    if missing:
+        return _tool_result("Missing arguments: " + ", ".join(missing), True)
 
     try:
-        resultado = herramienta.funcion(argumentos)
-    except ErrorHerramienta as e:
-        return _resultado_herramienta(str(e), True)
+        result = tool.handler(arguments)
+    except ToolError as e:
+        return _tool_result(str(e), True)
     except Exception as e:
-        print(f"Error en {nombre}: {type(e).__name__}: {e}", file=sys.stderr)
-        return _resultado_herramienta(f"Error inesperado en {nombre}: {e}", True)
+        print(f"Error in {name}: {type(e).__name__}: {e}", file=sys.stderr)
+        return _tool_result(f"Unexpected error in {name}: {e}", True)
 
-    return _resultado_herramienta(json.dumps(resultado, ensure_ascii=False))
+    return _tool_result(json.dumps(result, ensure_ascii=False))
 
 
-def procesar(mensaje, herramientas: list[Herramienta]) -> dict | None:
-    if isinstance(mensaje, str):
+def process(message, tools: list[Tool]) -> dict | None:
+    if isinstance(message, str):
         try:
-            mensaje = json.loads(mensaje)
+            message = json.loads(message)
         except ValueError:
-            return _error(None, -32700, "JSON no válido.")
+            return _error(None, -32700, "Invalid JSON.")
 
-    if not isinstance(mensaje, dict) or not isinstance(mensaje.get("method"), str):
-        if isinstance(mensaje, dict) and "id" not in mensaje:
+    if not isinstance(message, dict) or not isinstance(message.get("method"), str):
+        if isinstance(message, dict) and "id" not in message:
             return None
-        id_ = mensaje.get("id") if isinstance(mensaje, dict) else None
-        return _error(id_, -32600, "Petición no válida.")
+        id_ = message.get("id") if isinstance(message, dict) else None
+        return _error(id_, -32600, "Invalid request.")
 
-    if "id" not in mensaje:
+    if "id" not in message:
         return None
 
-    id_ = mensaje.get("id")
-    metodo = mensaje["method"]
-    params = mensaje.get("params") or {}
+    id_ = message.get("id")
+    method = message["method"]
+    params = message.get("params") or {}
     if not isinstance(params, dict):
         params = {}
 
-    if metodo == "initialize":
-        return _respuesta(
+    if method == "initialize":
+        return _response(
             id_,
             {
-                "protocolVersion": params.get("protocolVersion") or VERSION_PROTOCOLO,
+                "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": NOMBRE_SERVIDOR, "version": VERSION_SERVIDOR},
+                "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             },
         )
-    if metodo == "ping":
-        return _respuesta(id_, {})
-    if metodo == "tools/list":
-        return _respuesta(
+    if method == "ping":
+        return _response(id_, {})
+    if method == "tools/list":
+        return _response(
             id_,
             {
                 "tools": [
                     {
-                        "name": h.nombre,
-                        "description": h.descripcion,
-                        "inputSchema": h.esquema,
+                        "name": t.name,
+                        "description": t.description,
+                        "inputSchema": t.input_schema,
                     }
-                    for h in herramientas
+                    for t in tools
                 ]
             },
         )
-    if metodo == "tools/call":
-        return _respuesta(id_, llamar_herramienta(params, herramientas))
-    return _error(id_, -32601, f"Método desconocido: {metodo}")
+    if method == "tools/call":
+        return _response(id_, call_tool(params, tools))
+    return _error(id_, -32601, f"Unknown method: {method}")
 
 
-def servir(entrada: TextIO, salida: TextIO, herramientas: list[Herramienta]) -> None:
-    for linea in entrada:
-        linea = linea.strip()
-        if not linea:
+def serve(input_stream: TextIO, output_stream: TextIO, tools: list[Tool]) -> None:
+    for line in input_stream:
+        line = line.strip()
+        if not line:
             continue
-        respuesta = procesar(linea, herramientas)
-        if respuesta is not None:
-            salida.write(json.dumps(respuesta, ensure_ascii=False) + "\n")
-            salida.flush()
+        response = process(line, tools)
+        if response is not None:
+            output_stream.write(json.dumps(response, ensure_ascii=False) + "\n")
+            output_stream.flush()

@@ -10,17 +10,17 @@ from pipeline_mcp.mcp.common import (
     resolver_orquestrador,
     ruta_repo,
 )
-from pipeline_mcp.mcp.protocol import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ToolError
 
 
 class TestComun(unittest.TestCase):
     def test_ruta_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 ruta_repo({})
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 ruta_repo({"repo": ""})
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 ruta_repo({"repo": str(Path(tmp) / "no-existe")})
             self.assertEqual(ruta_repo({"repo": tmp}), str(Path(tmp).resolve()))
 
@@ -61,8 +61,8 @@ class TestComun(unittest.TestCase):
                 resolver_orquestrador({}, entorno={}, ruta_ajustes=ajustes),
                 str(c.resolve()),
             )
-            # Sin nada se lanza ErrorHerramienta mencionando la variable.
-            with self.assertRaises(ErrorHerramienta) as ctx:
+            # Sin nada se lanza ToolError mencionando la variable.
+            with self.assertRaises(ToolError) as ctx:
                 resolver_orquestrador(
                     {},
                     entorno={},
@@ -70,7 +70,7 @@ class TestComun(unittest.TestCase):
                 )
             self.assertIn("PIPELINE_ORQUESTRADOR", str(ctx.exception))
             # Una ruta inexistente se rechaza.
-            with self.assertRaises(ErrorHerramienta) as ctx:
+            with self.assertRaises(ToolError) as ctx:
                 resolver_orquestrador(
                     {"orquestrador": str(base / "no-existe.py")},
                     entorno={},

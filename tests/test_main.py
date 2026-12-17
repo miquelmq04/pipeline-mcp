@@ -29,7 +29,7 @@ class TestMain(unittest.TestCase):
 
     def test_orquestrador_fija_variable(self):
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            principal, "servir"
+            principal, "serve"
         ) as servir_falso, patch.object(
             principal.sys, "stdin", io.StringIO()
         ), patch.object(principal.sys, "stdout", io.StringIO()):
@@ -43,7 +43,7 @@ class TestMain(unittest.TestCase):
         stdin_falso = io.StringIO()
         stdout_falso = io.StringIO()
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            principal, "servir"
+            principal, "serve"
         ) as servir_falso, patch.object(
             principal.sys, "stdin", stdin_falso
         ), patch.object(principal.sys, "stdout", stdout_falso):

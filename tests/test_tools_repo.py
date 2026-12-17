@@ -14,7 +14,7 @@ from pipeline_mcp.mcp.tools_repo import (
     herramienta_detectar_tests,
     herramienta_escribir_configuracion,
 )
-from pipeline_mcp.mcp.protocol import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ToolError
 
 
 @contextmanager
@@ -73,7 +73,7 @@ class TestHerramientasRepo(unittest.TestCase):
 
     def test_crear_commit_inicial_fuera_de_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 herramienta_crear_commit_inicial({"repo": tmp})
 
     def test_comprobar_sesion_claude(self):
@@ -139,7 +139,7 @@ class TestHerramientasRepo(unittest.TestCase):
             self.assertEqual(resultado["variables_necesarias"], ["DEEPSEEK_API_KEY"])
             self.assertTrue(resultado["usa_suscripcion"])
 
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 herramienta_escribir_configuracion(
                     _args_config(repo, test_command="pytest -q")
                 )
@@ -155,14 +155,14 @@ class TestHerramientasRepo(unittest.TestCase):
                 "base_url": "https://api.deepseek.com",
                 "key_env": "ANTHROPIC_API_KEY",
             }
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 herramienta_escribir_configuracion(
                     _args_config(repo, executor=executor_anthropic)
                 )
 
     def test_nombres_herramientas(self):
         self.assertEqual(
-            [h.nombre for h in HERRAMIENTAS],
+            [h.name for h in HERRAMIENTAS],
             [
                 "comprobar_requisitos",
                 "crear_commit_inicial",

@@ -13,7 +13,7 @@ from pipeline_mcp.mcp.tools_keys import (
     herramienta_preparar_env,
     lanzar_dialogo,
 )
-from pipeline_mcp.mcp.protocol import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ToolError
 
 
 def _esquema_de(herramienta) -> dict:
@@ -55,7 +55,7 @@ class TestHerramientasClaves(unittest.TestCase):
 
     def test_estado_claves_sin_pipeline_ni_variables(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 herramienta_estado_claves({"repo": tmp})
             resultado = herramienta_estado_claves(
                 {"repo": tmp, "variables": ["X_TEST_VAR"]}
@@ -118,7 +118,7 @@ class TestHerramientasClaves(unittest.TestCase):
     def test_pedir_clave_rechaza_variable_prohibida_sin_llamar_al_dialogo(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch("pipeline_mcp.mcp.tools_keys.lanzar_dialogo") as mock:
-                with self.assertRaises(ErrorHerramienta):
+                with self.assertRaises(ToolError):
                     herramienta_pedir_clave(
                         {"repo": tmp, "variable": "ANTHROPIC_API_KEY"}
                     )

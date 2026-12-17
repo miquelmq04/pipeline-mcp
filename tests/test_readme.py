@@ -12,8 +12,8 @@ class TestReadme(unittest.TestCase):
         from pipeline_mcp.mcp.tools import todas
 
         for h in todas():
-            with self.subTest(herramienta=h.nombre):
-                self.assertIn(h.nombre, self.texto)
+            with self.subTest(herramienta=h.name):
+                self.assertIn(h.name, self.texto)
 
     def test_contiene_orden_y_variable(self):
         self.assertIn("pipeline-mcp", self.texto)

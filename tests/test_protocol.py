@@ -4,153 +4,153 @@ import json
 import unittest
 
 from pipeline_mcp.mcp.protocol import (
-    ErrorHerramienta,
-    Herramienta,
-    NOMBRE_SERVIDOR,
-    VERSION_PROTOCOLO,
-    VERSION_SERVIDOR,
-    procesar,
-    servir,
+    PROTOCOL_VERSION,
+    SERVER_NAME,
+    SERVER_VERSION,
+    Tool,
+    ToolError,
+    process,
+    serve,
 )
 
 
-def _herramientas():
-    def falla(_argumentos):
-        raise ErrorHerramienta("Algo ha ido mal")
+def _tools():
+    def fails(_arguments):
+        raise ToolError("Something went wrong")
 
-    def rompe(_argumentos):
+    def crashes(_arguments):
         raise RuntimeError("x")
 
     return [
-        Herramienta(
-            "eco",
-            "Devuelve el texto recibido.",
+        Tool(
+            "echo",
+            "Returns the received text.",
             {
                 "type": "object",
-                "properties": {"texto": {"type": "string"}},
-                "required": ["texto"],
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
             },
-            lambda a: {"eco": a["texto"]},
+            lambda a: {"echo": a["text"]},
         ),
-        Herramienta("falla", "Lanza un error previsto.", {"type": "object"}, falla),
-        Herramienta("rompe", "Lanza un error inesperado.", {"type": "object"}, rompe),
+        Tool("fails", "Raises an expected error.", {"type": "object"}, fails),
+        Tool("crashes", "Raises an unexpected error.", {"type": "object"}, crashes),
     ]
 
 
-class TestProtocolo(unittest.TestCase):
+class TestProtocol(unittest.TestCase):
     def setUp(self):
-        self.herramientas = _herramientas()
+        self.tools = _tools()
 
-    def _peticion(self, metodo, params=None, id_=1):
-        mensaje = {"jsonrpc": "2.0", "id": id_, "method": metodo}
+    def _request(self, method, params=None, id_=1):
+        message = {"jsonrpc": "2.0", "id": id_, "method": method}
         if params is not None:
-            mensaje["params"] = params
-        return procesar(mensaje, self.herramientas)
+            message["params"] = params
+        return process(message, self.tools)
 
-    def test_initialize_con_protocol_version(self):
-        respuesta = self._peticion("initialize", {"protocolVersion": "2024-11-05"})
-        resultado = respuesta["result"]
-        self.assertEqual(resultado["protocolVersion"], "2024-11-05")
+    def test_initialize_with_protocol_version(self):
+        response = self._request("initialize", {"protocolVersion": "2024-11-05"})
+        result = response["result"]
+        self.assertEqual(result["protocolVersion"], "2024-11-05")
         self.assertEqual(
-            resultado["serverInfo"],
-            {"name": NOMBRE_SERVIDOR, "version": VERSION_SERVIDOR},
+            result["serverInfo"],
+            {"name": SERVER_NAME, "version": SERVER_VERSION},
         )
-        self.assertEqual(resultado["capabilities"], {"tools": {}})
+        self.assertEqual(result["capabilities"], {"tools": {}})
 
-    def test_initialize_sin_protocol_version(self):
-        respuesta = self._peticion("initialize")
-        self.assertEqual(respuesta["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual(respuesta["result"]["protocolVersion"], VERSION_PROTOCOLO)
+    def test_initialize_without_protocol_version(self):
+        response = self._request("initialize")
+        self.assertEqual(response["result"]["protocolVersion"], "2025-06-18")
+        self.assertEqual(response["result"]["protocolVersion"], PROTOCOL_VERSION)
 
-    def test_ping_con_id_cero(self):
-        respuesta = self._peticion("ping", id_=0)
-        self.assertEqual(respuesta["result"], {})
-        self.assertEqual(respuesta["id"], 0)
+    def test_ping_with_zero_id(self):
+        response = self._request("ping", id_=0)
+        self.assertEqual(response["result"], {})
+        self.assertEqual(response["id"], 0)
 
-    def test_notificacion_Devuelve_none(self):
-        mensaje = {"jsonrpc": "2.0", "method": "notifications/initialized"}
-        self.assertIsNone(procesar(mensaje, self.herramientas))
+    def test_notification_returns_none(self):
+        message = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        self.assertIsNone(process(message, self.tools))
 
-    def test_metodo_desconocido(self):
-        respuesta = self._peticion("metodo/inexistente", id_=3)
-        self.assertEqual(respuesta["error"]["code"], -32601)
-        self.assertEqual(respuesta["id"], 3)
+    def test_unknown_method(self):
+        response = self._request("unknown/method", id_=3)
+        self.assertEqual(response["error"]["code"], -32601)
+        self.assertEqual(response["id"], 3)
 
-    def test_json_no_valido(self):
-        respuesta = procesar("{roto", self.herramientas)
-        self.assertEqual(respuesta["error"]["code"], -32700)
-        self.assertIsNone(respuesta["id"])
+    def test_invalid_json(self):
+        response = process("{broken", self.tools)
+        self.assertEqual(response["error"]["code"], -32700)
+        self.assertIsNone(response["id"])
 
     def test_tools_list(self):
-        respuesta = self._peticion("tools/list")
-        herramientas = respuesta["result"]["tools"]
-        self.assertEqual(len(herramientas), 3)
-        eco = herramientas[0]
-        self.assertEqual(eco["name"], "eco")
-        self.assertIn("description", eco)
-        self.assertIn("inputSchema", eco)
-        self.assertEqual(eco["inputSchema"]["required"], ["texto"])
+        response = self._request("tools/list")
+        tools = response["result"]["tools"]
+        self.assertEqual(len(tools), 3)
+        echo = tools[0]
+        self.assertEqual(echo["name"], "echo")
+        self.assertIn("description", echo)
+        self.assertIn("inputSchema", echo)
+        self.assertEqual(echo["inputSchema"]["required"], ["text"])
 
-    def test_tools_call_eco(self):
-        respuesta = self._peticion(
-            "tools/call", {"name": "eco", "arguments": {"texto": "ñ"}}
+    def test_tools_call_echo(self):
+        response = self._request(
+            "tools/call", {"name": "echo", "arguments": {"text": "ñ"}}
         )
-        resultado = respuesta["result"]
-        self.assertNotIn("isError", resultado)
-        texto = resultado["content"][0]["text"]
-        self.assertEqual(json.loads(texto), {"eco": "ñ"})
+        result = response["result"]
+        self.assertNotIn("isError", result)
+        text = result["content"][0]["text"]
+        self.assertEqual(json.loads(text), {"echo": "ñ"})
 
-    def test_tools_call_herramienta_desconocida(self):
-        self._comprobar_error_de_herramienta({"name": "no_existe"})
+    def test_tools_call_unknown_tool(self):
+        self._assert_tool_error({"name": "missing"})
 
-    def test_tools_call_sin_nombre(self):
-        self._comprobar_error_de_herramienta({"arguments": {}})
+    def test_tools_call_without_name(self):
+        self._assert_tool_error({"arguments": {}})
 
-    def test_tools_call_argumento_faltante(self):
-        self._comprobar_error_de_herramienta({"name": "eco", "arguments": {}})
+    def test_tools_call_missing_argument(self):
+        self._assert_tool_error({"name": "echo", "arguments": {}})
 
-    def test_tools_call_error_previsto(self):
-        resultado = self._comprobar_error_de_herramienta({"name": "falla"})
-        self.assertEqual(resultado["content"][0]["text"], "Algo ha ido mal")
+    def test_tools_call_expected_error(self):
+        result = self._assert_tool_error({"name": "fails"})
+        self.assertEqual(result["content"][0]["text"], "Something went wrong")
 
-    def test_tools_call_error_inesperado(self):
+    def test_tools_call_unexpected_error(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            resultado = self._comprobar_error_de_herramienta({"name": "rompe"})
+            result = self._assert_tool_error({"name": "crashes"})
         self.assertEqual(
-            resultado["content"][0]["text"], "Error inesperado en rompe: x"
+            result["content"][0]["text"], "Unexpected error in crashes: x"
         )
 
-    def _comprobar_error_de_herramienta(self, params):
-        respuesta = self._peticion("tools/call", params)
-        self.assertIn("result", respuesta)
-        self.assertNotIn("error", respuesta)
-        resultado = respuesta["result"]
-        self.assertTrue(resultado.get("isError"))
-        return resultado
+    def _assert_tool_error(self, params):
+        response = self._request("tools/call", params)
+        self.assertIn("result", response)
+        self.assertNotIn("error", response)
+        result = response["result"]
+        self.assertTrue(result.get("isError"))
+        return result
 
-    def test_servir(self):
-        lineas_entrada = [
+    def test_serve(self):
+        input_lines = [
             json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}),
             json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
             "",
             json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}),
         ]
-        entrada = io.StringIO("\n".join(lineas_entrada) + "\n")
-        salida = io.StringIO()
+        input_stream = io.StringIO("\n".join(input_lines) + "\n")
+        output_stream = io.StringIO()
 
-        servir(entrada, salida, self.herramientas)
+        serve(input_stream, output_stream, self.tools)
 
-        salida_lineas = salida.getvalue().splitlines()
-        self.assertEqual(len(salida_lineas), 2)
-        respuestas = [json.loads(linea) for linea in salida_lineas]
-        self.assertEqual(respuestas[0]["id"], 1)
-        self.assertEqual(respuestas[1]["id"], 2)
-        self.assertEqual(respuestas[1]["result"], {})
+        output_lines = output_stream.getvalue().splitlines()
+        self.assertEqual(len(output_lines), 2)
+        responses = [json.loads(line) for line in output_lines]
+        self.assertEqual(responses[0]["id"], 1)
+        self.assertEqual(responses[1]["id"], 2)
+        self.assertEqual(responses[1]["result"], {})
 
-    def test_procesar_peticion_no_valida(self):
-        respuesta = procesar({"jsonrpc": "2.0", "id": 7}, self.herramientas)
-        self.assertEqual(respuesta["error"]["code"], -32600)
-        self.assertEqual(respuesta["id"], 7)
+    def test_process_invalid_request(self):
+        response = process({"jsonrpc": "2.0", "id": 7}, self.tools)
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertEqual(response["id"], 7)
 
 
 if __name__ == "__main__":

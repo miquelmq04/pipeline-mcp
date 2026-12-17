@@ -5,7 +5,7 @@ import sys
 from pipeline_mcp import __version__
 from pipeline_mcp.mcp.common import VARIABLE_ORQUESTRADOR
 from pipeline_mcp.mcp.tools import todas
-from pipeline_mcp.mcp.protocol import servir
+from pipeline_mcp.mcp.protocol import serve
 
 DESCRIPCION = (
     "Servidor MCP del pipeline directora + ejecutora. Ofrece a tu agente "
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> None:
     _reconfigurar(sys.stdin, encoding="utf-8")
     _reconfigurar(sys.stdout, encoding="utf-8", newline="\n")
     _reconfigurar(sys.stderr, encoding="utf-8", errors="replace")
-    servir(sys.stdin, sys.stdout, todas())
+    serve(sys.stdin, sys.stdout, todas())
 
 
 if __name__ == "__main__":

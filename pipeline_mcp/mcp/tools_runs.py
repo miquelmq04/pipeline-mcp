@@ -17,7 +17,7 @@ from pipeline_mcp.mcp.common import (
     resolver_orquestrador,
     ruta_repo,
 )
-from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
+from pipeline_mcp.mcp.protocol import ToolError, Tool
 
 _RE_RUN_ID = re.compile(r"^[0-9A-Za-z_-]+$")
 
@@ -25,7 +25,7 @@ _RE_RUN_ID = re.compile(r"^[0-9A-Za-z_-]+$")
 def _run_id(argumentos: dict) -> str:
     valor = argumentos.get("run_id")
     if not isinstance(valor, str) or not _RE_RUN_ID.fullmatch(valor):
-        raise ErrorHerramienta("run_id no válido.")
+        raise ToolError("run_id no válido.")
     return valor
 
 
@@ -74,7 +74,7 @@ def lanzar(
                 **opciones,
             )
     except OSError as e:
-        raise ErrorHerramienta(f"No se ha podido lanzar el proceso: {e}") from e
+        raise ToolError(f"No se ha podido lanzar el proceso: {e}") from e
 
     proceso = ProcesoLanzado(
         id=id_,
@@ -92,7 +92,7 @@ def herramienta_planificar(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     peticion = str(argumentos.get("peticion", "")).strip()
     if not peticion:
-        raise ErrorHerramienta("La petición está vacía.")
+        raise ToolError("La petición está vacía.")
     orquestrador = resolver_orquestrador(argumentos)
     proceso = lanzar(
         execution.run_command(orquestrador, repo, peticion),
@@ -113,7 +113,7 @@ def herramienta_ejecutar(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     run_id = _run_id(argumentos)
     if not (Path(repo) / ".pipeline" / run_id / "state.json").exists():
-        raise ErrorHerramienta(
+        raise ToolError(
             f"No existe la ejecución {run_id} en este repositorio."
         )
     orquestrador = resolver_orquestrador(argumentos)
@@ -138,7 +138,7 @@ def herramienta_estado_proceso(argumentos: dict) -> dict:
     with _CANDADO:
         proceso = _PROCESOS.get(id_)
     if proceso is None:
-        raise ErrorHerramienta(
+        raise ToolError(
             f"No hay ningún proceso con id {id_}. Los procesos se pierden si "
             "el servidor se reinicia; consulta listar_ejecuciones."
         )
@@ -170,7 +170,7 @@ def herramienta_diagnostico(argumentos: dict) -> dict:
     orquestrador = resolver_orquestrador(argumentos)
     codigo, texto = run_doctor(orquestrador, repo)
     if codigo is None:
-        raise ErrorHerramienta(texto)
+        raise ToolError(texto)
     return {
         "codigo_salida": codigo,
         "correcto": codigo == 0,
@@ -202,7 +202,7 @@ def herramienta_leer_plan(argumentos: dict) -> dict:
     run_id = _run_id(argumentos)
     texto = execution.read_run_file(repo, run_id, "issues.md")
     if texto is None:
-        raise ErrorHerramienta(
+        raise ToolError(
             f"La ejecución {run_id} no tiene plan (issues.md)."
         )
     return {"run_id": run_id, "plan": texto}
@@ -213,7 +213,7 @@ def herramienta_leer_informe(argumentos: dict) -> dict:
     run_id = _run_id(argumentos)
     texto = execution.read_run_file(repo, run_id, "report.md")
     if texto is None:
-        raise ErrorHerramienta(
+        raise ToolError(
             f"La ejecución {run_id} todavía no tiene informe (report.md): "
             "quizá aún no se ha ejecutado o no ha terminado."
         )
@@ -243,46 +243,8 @@ def _crear_herramienta(
     descripcion: str,
     esquema_entrada: dict,
     funcion,
-) -> Herramienta:
-    equivalencias = {
-        "nombre": nombre,
-        "name": nombre,
-        "descripcion": descripcion,
-        "description": descripcion,
-        "esquema": esquema_entrada,
-        "schema": esquema_entrada,
-        "esquema_entrada": esquema_entrada,
-        "input_schema": esquema_entrada,
-        "inputSchema": esquema_entrada,
-        "parametros": esquema_entrada,
-        "funcion": funcion,
-        "manejador": funcion,
-        "handler": funcion,
-        "ejecutar": funcion,
-        "llamada": funcion,
-    }
-    campos = getattr(Herramienta, "__dataclass_fields__", None) or getattr(
-        Herramienta, "_fields", None
-    )
-    if campos:
-        kwargs = {
-            campo: equivalencias[campo]
-            for campo in campos
-            if campo in equivalencias
-        }
-        try:
-            return Herramienta(**kwargs)
-        except TypeError:
-            pass
-    try:
-        return Herramienta(
-            nombre=nombre,
-            descripcion=descripcion,
-            esquema=esquema_entrada,
-            funcion=funcion,
-        )
-    except TypeError:
-        return Herramienta(nombre, descripcion, esquema_entrada, funcion)
+) -> Tool:
+    return Tool(name=nombre, description=descripcion, input_schema=esquema_entrada, handler=funcion)
 
 
 HERRAMIENTAS = [

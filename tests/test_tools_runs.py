@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pipeline_mcp.mcp import tools_runs as hp
-from pipeline_mcp.mcp.protocol import ErrorHerramienta
+from pipeline_mcp.mcp.protocol import ToolError
 
 FALSO = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
 
@@ -54,7 +54,7 @@ class TestHerramientasProcesos(unittest.TestCase):
             )
             self.assertIn("Primera issue", plan["plan"])
 
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 hp.herramienta_leer_informe(
                     {"repo": tmp, "run_id": "20261231-120000"}
                 )
@@ -92,7 +92,7 @@ class TestHerramientasProcesos(unittest.TestCase):
 
     def test_ejecutar_run_id_inexistente_o_no_valido(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 hp.herramienta_ejecutar(
                     {
                         "repo": tmp,
@@ -100,7 +100,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                         "orquestrador": FALSO,
                     }
                 )
-            with self.assertRaises(ErrorHerramienta):
+            with self.assertRaises(ToolError):
                 hp.herramienta_ejecutar(
                     {
                         "repo": tmp,
@@ -110,7 +110,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                 )
 
     def test_estado_proceso_desconocido(self):
-        with self.assertRaises(ErrorHerramienta):
+        with self.assertRaises(ToolError):
             hp.herramienta_estado_proceso(
                 {"proceso": "proceso-que-no-existe-123"}
             )
@@ -150,7 +150,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                     "No se encuentra orquestrador.py en: x",
                 ),
             ):
-                with self.assertRaises(ErrorHerramienta):
+                with self.assertRaises(ToolError):
                     hp.herramienta_diagnostico(
                         {"repo": tmp, "orquestrador": FALSO}
                     )
