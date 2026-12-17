@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -67,6 +68,21 @@ def comprobar_repo_git(ruta: str) -> Comprobacion:
         False,
         "La carpeta no es un repositorio git. Ejecuta «git init» en ella o elige otra carpeta.",
     )
+
+
+def obtener_raiz_repo(ruta: str) -> str:
+    try:
+        resultado = subprocess.run(
+            ["git", "-C", ruta, "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return ""
+    if resultado.returncode != 0 or not resultado.stdout.strip():
+        return ""
+    return os.path.normpath(resultado.stdout.strip())
 
 
 def comprobar_requisitos(ruta: str) -> list[Comprobacion]:

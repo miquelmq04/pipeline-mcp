@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from wizard.logica.estado import EstadoAsistente
 from wizard.logica.requisitos import (
     Comprobacion,
     comprobar_carpeta,
@@ -11,6 +12,7 @@ from wizard.logica.requisitos import (
     comprobar_python,
     comprobar_repo_git,
     comprobar_requisitos,
+    obtener_raiz_repo,
     todo_correcto,
 )
 
@@ -132,6 +134,78 @@ class TestRequisitos(unittest.TestCase):
 
     def test_todo_correcto_lista_vacia(self):
         self.assertFalse(todo_correcto([]))
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_obtener_raiz_repo_ok(self, mock_run):
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout="C:/repo/raiz\n",
+            stderr="",
+        )
+        resultado = obtener_raiz_repo("C:/repo/raiz/sub")
+        self.assertEqual(resultado, os.path.normpath("C:/repo/raiz"))
+        args, kwargs = mock_run.call_args
+        self.assertEqual(
+            args[0],
+            ["git", "-C", "C:/repo/raiz/sub", "rev-parse", "--show-toplevel"],
+        )
+        self.assertIsNot(kwargs.get("shell"), True)
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_obtener_raiz_repo_fallo(self, mock_run):
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=128,
+            stdout="",
+            stderr="",
+        )
+        self.assertEqual(obtener_raiz_repo("C:/repo/raiz/sub"), "")
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_obtener_raiz_repo_sin_git(self, mock_run):
+        mock_run.side_effect = FileNotFoundError()
+        self.assertEqual(obtener_raiz_repo("C:/repo/raiz/sub"), "")
+
+
+class TestEstadoAmpliado(unittest.TestCase):
+    def test_valores_por_defecto(self):
+        estado = EstadoAsistente()
+        self.assertEqual(estado.planner, {"provider": "claude_cli", "model": "opus"})
+        self.assertEqual(
+            estado.executor,
+            {
+                "provider": "openai_compat",
+                "model": "deepseek-v4-flash",
+                "base_url": "https://api.deepseek.com",
+                "key_env": "DEEPSEEK_API_KEY",
+            },
+        )
+        self.assertEqual(
+            estado.precios,
+            {
+                "claude-opus-5-5": [4.0, 20.0],
+                "claude-sonnet-5-5": [2.0, 10.0],
+                "deepseek-v4-flash": [0.3, 1.2],
+            },
+        )
+        self.assertEqual(estado.budget_usd, 3.0)
+
+    def test_precios_no_compartidos(self):
+        estado_a = EstadoAsistente()
+        estado_b = EstadoAsistente()
+        estado_a.precios["claude-opus-5-5"][0] = 999.0
+        estado_a.precios["nuevo"] = [1.0, 2.0]
+        self.assertNotIn("nuevo", estado_b.precios)
+        self.assertEqual(estado_b.precios["claude-opus-5-5"], [4.0, 20.0])
+
+    def test_raiz_usa_ruta_repo_si_no_hay_raiz_repo(self):
+        estado = EstadoAsistente(ruta_repo="C:/repo/sub")
+        self.assertEqual(estado.raiz(), "C:/repo/sub")
+
+    def test_raiz_usa_raiz_repo_si_existe(self):
+        estado = EstadoAsistente(ruta_repo="C:/repo/sub", raiz_repo="C:/repo")
+        self.assertEqual(estado.raiz(), "C:/repo")
 
 
 if __name__ == "__main__":
