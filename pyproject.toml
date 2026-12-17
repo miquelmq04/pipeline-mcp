@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pipeline-mcp"
+version = "0.1.0"
+description = "Servidor MCP para configurar y ejecutar el pipeline directora + ejecutora desde tu agente."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+pipeline-mcp = "pipeline_mcp.mcp.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["pipeline_mcp*"]
