@@ -13,7 +13,8 @@
     "provider": "openai_compat",
     "model": "deepseek-v4-flash",
     "base_url": "https://api.deepseek.com",
-    "key_env": "DEEPSEEK_API_KEY"
+    "key_env": "DEEPSEEK_API_KEY",
+    "max_tokens": 32000
   },
   "prices_per_million": {
     "_nota": "Dòlars per milió de tokens [entrada, sortida]. Comprova-ho a la web de cada proveïdor, canvien sovint.",
