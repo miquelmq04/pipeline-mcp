@@ -4,8 +4,9 @@ from tkinter import ttk
 from wizard.logica.estado import EstadoAsistente
 from wizard.logica.navegacion import Navegador
 from wizard.pasos.base import Paso, PasoEnConstruccion
+from wizard.pasos.paso_repositorio import PasoRepositorio
 
-PASOS: list[type[Paso]] = [PasoEnConstruccion]
+PASOS: list[type[Paso]] = [PasoRepositorio, PasoEnConstruccion]
 
 
 class Asistente(tk.Tk):
