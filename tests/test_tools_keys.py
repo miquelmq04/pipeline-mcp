@@ -96,7 +96,7 @@ class TestHerramientasClaves(unittest.TestCase):
                     {"repo": tmp, "variable": "DEEPSEEK_API_KEY"}
                 )
                 self.assertEqual(resultado["estado"], "cancelada")
-            mensaje = "No se ha guardado la clave: git no ignora .env"
+            mensaje = "The key was not saved: git does not ignore .env"
             with patch(
                 "pipeline_mcp.mcp.tools_keys.lanzar_dialogo",
                 return_value=subprocess.CompletedProcess([], 2, "", mensaje),

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pipeline_mcp.core import environment, models
 from pipeline_mcp.mcp.common import REPO_PROPERTY, repo_path, schema
-from pipeline_mcp.mcp.key_dialog import CANCELADA, GUARDADA, validar_variable
+from pipeline_mcp.mcp.key_dialog import CANCELLED, SAVED, validate_variable
 from pipeline_mcp.mcp.protocol import ToolError, Tool
 
 RAIZ_PROYECTO = str(Path(__file__).resolve().parents[2])
@@ -85,7 +85,7 @@ def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
 def herramienta_pedir_clave(argumentos: dict) -> dict:
     repo = repo_path(argumentos)
     variable = str(argumentos["variable"]).strip()
-    error = validar_variable(variable)
+    error = validate_variable(variable)
     if error:
         raise ToolError(error)
     try:
@@ -102,9 +102,9 @@ def herramienta_pedir_clave(argumentos: dict) -> dict:
             "variable": variable,
             "mensaje": "No se ha podido abrir la ventana.",
         }
-    if r.returncode == GUARDADA:
+    if r.returncode == SAVED:
         return {"estado": "guardada", "variable": variable}
-    if r.returncode == CANCELADA:
+    if r.returncode == CANCELLED:
         return {"estado": "cancelada", "variable": variable}
     return {
         "estado": "error",
