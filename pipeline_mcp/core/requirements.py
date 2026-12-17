@@ -6,96 +6,96 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class Comprobacion:
-    nombre: str
+class Check:
+    name: str
     ok: bool
-    detalle: str
+    detail: str
 
 
-def comprobar_python(version: tuple | None = None) -> Comprobacion:
+def check_python(version: tuple | None = None) -> Check:
     v = tuple(version) if version is not None else tuple(sys.version_info[:3])
-    texto = ".".join(str(x) for x in v[:3])
+    text = ".".join(str(x) for x in v[:3])
     if v[:2] >= (3, 10):
-        return Comprobacion("Python", True, f"Python {texto}")
-    return Comprobacion(
+        return Check("Python", True, f"Python {text}")
+    return Check(
         "Python",
         False,
-        f"Python {texto} es demasiado antiguo; hace falta 3.10 o superior.",
+        f"Python {text} is too old; 3.10 or later is required.",
     )
 
 
-def comprobar_git() -> Comprobacion:
+def check_git() -> Check:
     try:
-        resultado = subprocess.run(
+        result = subprocess.run(
             ["git", "--version"],
             capture_output=True,
             text=True,
             timeout=10,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return Comprobacion(
+        return Check(
             "Git",
             False,
-            "No se ha encontrado git. Instálalo desde https://git-scm.com y vuelve a comprobar.",
+            "git was not found. Install it from https://git-scm.com and check again.",
         )
-    if resultado.returncode != 0:
-        return Comprobacion("Git", False, "git no responde correctamente.")
-    return Comprobacion("Git", True, resultado.stdout.strip())
+    if result.returncode != 0:
+        return Check("Git", False, "git is not responding correctly.")
+    return Check("Git", True, result.stdout.strip())
 
 
-def comprobar_carpeta(ruta: str) -> Comprobacion:
-    if not ruta or not ruta.strip():
-        return Comprobacion("Carpeta", False, "No se ha elegido ninguna carpeta.")
-    if not Path(ruta).is_dir():
-        return Comprobacion("Carpeta", False, f"La carpeta no existe: {ruta}")
-    return Comprobacion("Carpeta", True, str(Path(ruta).resolve()))
+def check_folder(path: str) -> Check:
+    if not path or not path.strip():
+        return Check("Folder", False, "No folder has been chosen.")
+    if not Path(path).is_dir():
+        return Check("Folder", False, f"The folder does not exist: {path}")
+    return Check("Folder", True, str(Path(path).resolve()))
 
 
-def comprobar_repo_git(ruta: str) -> Comprobacion:
+def check_git_repo(path: str) -> Check:
     try:
-        resultado = subprocess.run(
-            ["git", "-C", ruta, "rev-parse", "--is-inside-work-tree"],
+        result = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--is-inside-work-tree"],
             capture_output=True,
             text=True,
             timeout=10,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return Comprobacion("Repositorio git", False, "No se ha podido ejecutar git.")
-    if resultado.returncode == 0 and resultado.stdout.strip() == "true":
-        return Comprobacion("Repositorio git", True, "Es un repositorio git.")
-    return Comprobacion(
-        "Repositorio git",
+        return Check("Git repository", False, "Could not run git.")
+    if result.returncode == 0 and result.stdout.strip() == "true":
+        return Check("Git repository", True, "It is a git repository.")
+    return Check(
+        "Git repository",
         False,
-        "La carpeta no es un repositorio git. Ejecuta «git init» en ella o elige otra carpeta.",
+        'The folder is not a git repository. Run "git init" in it or choose another folder.',
     )
 
 
-def comprobar_primer_commit(ruta: str) -> Comprobacion:
+def check_first_commit(path: str) -> Check:
     try:
-        resultado = subprocess.run(
-            ["git", "-C", ruta, "rev-parse", "--verify", "--quiet", "HEAD"],
+        result = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--verify", "--quiet", "HEAD"],
             capture_output=True,
             text=True,
             timeout=10,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return Comprobacion("Primer commit", False, "No se ha podido ejecutar git.")
-    if resultado.returncode == 0:
-        return Comprobacion(
-            "Primer commit", True, "El repositorio tiene al menos un commit."
+        return Check("First commit", False, "Could not run git.")
+    if result.returncode == 0:
+        return Check(
+            "First commit", True, "The repository has at least one commit."
         )
-    return Comprobacion(
-        "Primer commit",
+    return Check(
+        "First commit",
         False,
-        "El repositorio todavía no tiene ningún commit y el pipeline lo necesita "
-        "(HEAD) para crear sus ramas. Pulsa «Crear commit inicial».",
+        "The repository has no commits yet and the pipeline needs one "
+        "(HEAD) to create its branches. Create the initial commit.",
     )
 
 
-def crear_commit_inicial(ruta: str) -> tuple[bool, str]:
+def create_initial_commit(path: str) -> tuple[bool, str]:
     try:
-        resultado = subprocess.run(
-            ["git", "-C", ruta, "commit", "--allow-empty", "-m", "Commit inicial"],
+        result = subprocess.run(
+            ["git", "-C", path, "commit", "--allow-empty", "-m", "Initial commit"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -103,49 +103,49 @@ def crear_commit_inicial(ruta: str) -> tuple[bool, str]:
             timeout=30,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return (False, "No se ha podido ejecutar git.")
-    if resultado.returncode == 0:
-        return (True, "Commit inicial creado.")
+        return (False, "Could not run git.")
+    if result.returncode == 0:
+        return (True, "Initial commit created.")
     error = (
-        (resultado.stderr or "").strip()
-        or (resultado.stdout or "").strip()
-        or "git commit ha fallado."
+        (result.stderr or "").strip()
+        or (result.stdout or "").strip()
+        or "git commit failed."
     )
     return (False, error)
 
 
-def obtener_raiz_repo(ruta: str) -> str:
+def get_repo_root(path: str) -> str:
     try:
-        resultado = subprocess.run(
-            ["git", "-C", ruta, "rev-parse", "--show-toplevel"],
+        result = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--show-toplevel"],
             capture_output=True,
             text=True,
             timeout=10,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
         return ""
-    if resultado.returncode != 0 or not resultado.stdout.strip():
+    if result.returncode != 0 or not result.stdout.strip():
         return ""
-    return os.path.normpath(resultado.stdout.strip())
+    return os.path.normpath(result.stdout.strip())
 
 
-def comprobar_requisitos(ruta: str) -> list[Comprobacion]:
-    py = comprobar_python()
-    git = comprobar_git()
-    carpeta = comprobar_carpeta(ruta)
-    if git.ok and carpeta.ok:
-        repo = comprobar_repo_git(ruta)
+def check_requirements(path: str) -> list[Check]:
+    py = check_python()
+    git = check_git()
+    folder = check_folder(path)
+    if git.ok and folder.ok:
+        repo = check_git_repo(path)
     else:
-        repo = Comprobacion(
-            "Repositorio git",
+        repo = Check(
+            "Git repository",
             False,
-            "No se puede comprobar hasta que git y la carpeta estén bien.",
+            "Cannot check until git and the folder are OK.",
         )
-    resultados = [py, git, carpeta, repo]
+    results = [py, git, folder, repo]
     if repo.ok:
-        resultados.append(comprobar_primer_commit(ruta))
-    return resultados
+        results.append(check_first_commit(path))
+    return results
 
 
-def todo_correcto(comprobaciones: list[Comprobacion]) -> bool:
-    return bool(comprobaciones) and all(c.ok for c in comprobaciones)
+def all_ok(checks: list[Check]) -> bool:
+    return bool(checks) and all(c.ok for c in checks)

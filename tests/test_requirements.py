@@ -7,28 +7,28 @@ from unittest.mock import patch
 
 from pipeline_mcp.core.state import WizardState
 from pipeline_mcp.core.requirements import (
-    Comprobacion,
-    comprobar_carpeta,
-    comprobar_git,
-    comprobar_primer_commit,
-    comprobar_python,
-    comprobar_repo_git,
-    comprobar_requisitos,
-    crear_commit_inicial,
-    obtener_raiz_repo,
-    todo_correcto,
+    Check,
+    all_ok,
+    check_first_commit,
+    check_folder,
+    check_git,
+    check_git_repo,
+    check_python,
+    check_requirements,
+    create_initial_commit,
+    get_repo_root,
 )
 
 
-class TestRequisitos(unittest.TestCase):
-    def test_python_actual_ok(self):
-        resultado = comprobar_python((3, 13, 1))
-        self.assertTrue(resultado.ok)
-        self.assertIn("3.13.1", resultado.detalle)
+class TestRequirements(unittest.TestCase):
+    def test_current_python_ok(self):
+        result = check_python((3, 13, 1))
+        self.assertTrue(result.ok)
+        self.assertIn("3.13.1", result.detail)
 
-    def test_python_antiguo(self):
-        resultado = comprobar_python((3, 8, 0))
-        self.assertFalse(resultado.ok)
+    def test_old_python(self):
+        result = check_python((3, 8, 0))
+        self.assertFalse(result.ok)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
     def test_git_ok(self, mock_run):
@@ -38,40 +38,40 @@ class TestRequisitos(unittest.TestCase):
             stdout="git version 2.45.0\n",
             stderr="",
         )
-        resultado = comprobar_git()
-        self.assertTrue(resultado.ok)
-        self.assertEqual(resultado.detalle, "git version 2.45.0")
+        result = check_git()
+        self.assertTrue(result.ok)
+        self.assertEqual(result.detail, "git version 2.45.0")
         args, kwargs = mock_run.call_args
         self.assertEqual(args[0], ["git", "--version"])
         self.assertFalse(kwargs.get("shell", False))
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_git_no_instalado(self, mock_run):
+    def test_git_not_installed(self, mock_run):
         mock_run.side_effect = FileNotFoundError()
-        resultado = comprobar_git()
-        self.assertFalse(resultado.ok)
+        result = check_git()
+        self.assertFalse(result.ok)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
     def test_git_timeout(self, mock_run):
         mock_run.side_effect = subprocess.TimeoutExpired(cmd="git", timeout=10)
-        resultado = comprobar_git()
-        self.assertFalse(resultado.ok)
+        result = check_git()
+        self.assertFalse(result.ok)
 
-    def test_carpeta_vacia(self):
-        self.assertFalse(comprobar_carpeta("").ok)
-        self.assertFalse(comprobar_carpeta("   ").ok)
+    def test_empty_folder(self):
+        self.assertFalse(check_folder("").ok)
+        self.assertFalse(check_folder("   ").ok)
 
-    def test_carpeta_inexistente(self):
+    def test_missing_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ruta = os.path.join(tmp, "no_existe")
-            self.assertFalse(comprobar_carpeta(ruta).ok)
+            path = os.path.join(tmp, "does_not_exist")
+            self.assertFalse(check_folder(path).ok)
 
-    def test_carpeta_existente(self):
+    def test_existing_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(comprobar_carpeta(tmp).ok)
+            self.assertTrue(check_folder(tmp).ok)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_repo_git_si(self, mock_run):
+    def test_git_repo_yes(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=0,
@@ -79,8 +79,8 @@ class TestRequisitos(unittest.TestCase):
             stderr="",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            resultado = comprobar_repo_git(tmp)
-            self.assertTrue(resultado.ok)
+            result = check_git_repo(tmp)
+            self.assertTrue(result.ok)
             args, _kwargs = mock_run.call_args
             self.assertEqual(
                 args[0],
@@ -88,7 +88,7 @@ class TestRequisitos(unittest.TestCase):
             )
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_repo_git_no(self, mock_run):
+    def test_git_repo_no(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=128,
@@ -96,28 +96,28 @@ class TestRequisitos(unittest.TestCase):
             stderr="",
         )
         with tempfile.TemporaryDirectory() as tmp:
-            resultado = comprobar_repo_git(tmp)
-            self.assertFalse(resultado.ok)
+            result = check_git_repo(tmp)
+            self.assertFalse(result.ok)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_requisitos_sin_carpeta_no_llama_rev_parse(self, mock_run):
+    def test_requirements_without_folder_does_not_call_rev_parse(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=0,
             stdout="git version 2.45.0\n",
             stderr="",
         )
-        resultados = comprobar_requisitos("")
-        self.assertEqual(len(resultados), 4)
+        results = check_requirements("")
+        self.assertEqual(len(results), 4)
         self.assertEqual(
-            [c.nombre for c in resultados],
-            ["Python", "Git", "Carpeta", "Repositorio git"],
+            [c.name for c in results],
+            ["Python", "Git", "Folder", "Git repository"],
         )
-        self.assertFalse(resultados[-1].ok)
+        self.assertFalse(results[-1].ok)
         self.assertEqual(mock_run.call_count, 1)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_requisitos_todo_ok(self, mock_run):
+    def test_requirements_all_ok(self, mock_run):
         mock_run.side_effect = [
             subprocess.CompletedProcess(
                 args=[],
@@ -139,13 +139,13 @@ class TestRequisitos(unittest.TestCase):
             ),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            resultados = comprobar_requisitos(tmp)
-            self.assertTrue(todo_correcto(resultados))
-            self.assertEqual(len(resultados), 5)
-            self.assertEqual(resultados[-1].nombre, "Primer commit")
+            results = check_requirements(tmp)
+            self.assertTrue(all_ok(results))
+            self.assertEqual(len(results), 5)
+            self.assertEqual(results[-1].name, "First commit")
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_requisitos_repo_mal_no_comprueba_commit(self, mock_run):
+    def test_requirements_bad_repo_does_not_check_commit(self, mock_run):
         mock_run.side_effect = [
             subprocess.CompletedProcess(
                 args=[],
@@ -161,13 +161,13 @@ class TestRequisitos(unittest.TestCase):
             ),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            resultados = comprobar_requisitos(tmp)
-            self.assertEqual(len(resultados), 4)
-            self.assertEqual(resultados[-1].nombre, "Repositorio git")
+            results = check_requirements(tmp)
+            self.assertEqual(len(results), 4)
+            self.assertEqual(results[-1].name, "Git repository")
             self.assertEqual(mock_run.call_count, 2)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_requisitos_sin_commit_cinco(self, mock_run):
+    def test_requirements_without_commit_five(self, mock_run):
         mock_run.side_effect = [
             subprocess.CompletedProcess(
                 args=[],
@@ -189,23 +189,23 @@ class TestRequisitos(unittest.TestCase):
             ),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            resultados = comprobar_requisitos(tmp)
-            self.assertEqual(len(resultados), 5)
-            self.assertEqual(resultados[-1].nombre, "Primer commit")
-            self.assertFalse(resultados[-1].ok)
-            self.assertIn("Crear commit inicial", resultados[-1].detalle)
-            self.assertFalse(todo_correcto(resultados))
+            results = check_requirements(tmp)
+            self.assertEqual(len(results), 5)
+            self.assertEqual(results[-1].name, "First commit")
+            self.assertFalse(results[-1].ok)
+            self.assertIn("Create the initial commit", results[-1].detail)
+            self.assertFalse(all_ok(results))
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_primer_commit_argumentos(self, mock_run):
+    def test_first_commit_arguments(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=0,
             stdout="abc123\n",
             stderr="",
         )
-        resultado = comprobar_primer_commit("C:/r")
-        self.assertTrue(resultado.ok)
+        result = check_first_commit("C:/r")
+        self.assertTrue(result.ok)
         args, kwargs = mock_run.call_args
         self.assertEqual(
             args[0],
@@ -214,111 +214,111 @@ class TestRequisitos(unittest.TestCase):
         self.assertIsNot(kwargs.get("shell"), True)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_crear_commit_inicial_error_git(self, mock_run):
+    def test_create_initial_commit_git_error(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=128,
             stdout="",
             stderr="Please tell me who you are\n",
         )
-        ok, mensaje = crear_commit_inicial("C:/r")
+        ok, message = create_initial_commit("C:/r")
         self.assertFalse(ok)
-        self.assertEqual(mensaje, "Please tell me who you are")
+        self.assertEqual(message, "Please tell me who you are")
         args, _kwargs = mock_run.call_args
         self.assertEqual(
             args[0],
-            ["git", "-C", "C:/r", "commit", "--allow-empty", "-m", "Commit inicial"],
+            ["git", "-C", "C:/r", "commit", "--allow-empty", "-m", "Initial commit"],
         )
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_crear_commit_inicial_sin_git(self, mock_run):
+    def test_create_initial_commit_without_git(self, mock_run):
         mock_run.side_effect = FileNotFoundError()
-        resultado = crear_commit_inicial("C:/r")
-        self.assertFalse(resultado[0])
+        result = create_initial_commit("C:/r")
+        self.assertFalse(result[0])
 
-    def test_todo_correcto_lista_vacia(self):
-        self.assertFalse(todo_correcto([]))
+    def test_all_ok_empty_list(self):
+        self.assertFalse(all_ok([]))
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_obtener_raiz_repo_ok(self, mock_run):
+    def test_get_repo_root_ok(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=0,
-            stdout="C:/repo/raiz\n",
+            stdout="C:/repo/root\n",
             stderr="",
         )
-        resultado = obtener_raiz_repo("C:/repo/raiz/sub")
-        self.assertEqual(resultado, os.path.normpath("C:/repo/raiz"))
+        result = get_repo_root("C:/repo/root/sub")
+        self.assertEqual(result, os.path.normpath("C:/repo/root"))
         args, kwargs = mock_run.call_args
         self.assertEqual(
             args[0],
-            ["git", "-C", "C:/repo/raiz/sub", "rev-parse", "--show-toplevel"],
+            ["git", "-C", "C:/repo/root/sub", "rev-parse", "--show-toplevel"],
         )
         self.assertIsNot(kwargs.get("shell"), True)
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_obtener_raiz_repo_fallo(self, mock_run):
+    def test_get_repo_root_failure(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess(
             args=[],
             returncode=128,
             stdout="",
             stderr="",
         )
-        self.assertEqual(obtener_raiz_repo("C:/repo/raiz/sub"), "")
+        self.assertEqual(get_repo_root("C:/repo/root/sub"), "")
 
     @patch("pipeline_mcp.core.requirements.subprocess.run")
-    def test_obtener_raiz_repo_sin_git(self, mock_run):
+    def test_get_repo_root_without_git(self, mock_run):
         mock_run.side_effect = FileNotFoundError()
-        self.assertEqual(obtener_raiz_repo("C:/repo/raiz/sub"), "")
+        self.assertEqual(get_repo_root("C:/repo/root/sub"), "")
 
 
-@unittest.skipUnless(shutil.which("git"), "git no disponible")
-class TestPrimerCommitReal(unittest.TestCase):
+@unittest.skipUnless(shutil.which("git"), "git not available")
+class TestRealFirstCommit(unittest.TestCase):
     def _repo(self, tmp):
         subprocess.run(["git", "init", tmp], check=True, capture_output=True)
         subprocess.run(
-            ["git", "-C", tmp, "config", "user.name", "Prueba"],
+            ["git", "-C", tmp, "config", "user.name", "Test"],
             check=True,
             capture_output=True,
         )
         subprocess.run(
-            ["git", "-C", tmp, "config", "user.email", "prueba@example.com"],
+            ["git", "-C", tmp, "config", "user.email", "test@example.com"],
             check=True,
             capture_output=True,
         )
         return tmp
 
-    def test_repo_nuevo_sin_commit(self):
+    def test_new_repo_without_commit(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             self._repo(tmp)
-            self.assertFalse(comprobar_primer_commit(tmp).ok)
-            resultados = comprobar_requisitos(tmp)
-            self.assertEqual(len(resultados), 5)
-            self.assertFalse(resultados[-1].ok)
+            self.assertFalse(check_first_commit(tmp).ok)
+            results = check_requirements(tmp)
+            self.assertEqual(len(results), 5)
+            self.assertFalse(results[-1].ok)
 
-    def test_crear_commit_inicial_real(self):
+    def test_create_initial_commit_real(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             self._repo(tmp)
-            with open(os.path.join(tmp, "a.txt"), "w", encoding="utf-8") as archivo:
-                archivo.write("hola\n")
-            ok, _mensaje = crear_commit_inicial(tmp)
+            with open(os.path.join(tmp, "a.txt"), "w", encoding="utf-8") as file:
+                file.write("hello\n")
+            ok, _message = create_initial_commit(tmp)
             self.assertTrue(ok)
-            self.assertTrue(comprobar_primer_commit(tmp).ok)
-            salida = subprocess.run(
+            self.assertTrue(check_first_commit(tmp).ok)
+            output = subprocess.run(
                 ["git", "-C", tmp, "ls-files"],
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(salida.stdout.strip(), "")
-            self.assertTrue(todo_correcto(comprobar_requisitos(tmp)))
+            self.assertEqual(output.stdout.strip(), "")
+            self.assertTrue(all_ok(check_requirements(tmp)))
 
 
-class TestEstadoAmpliado(unittest.TestCase):
-    def test_valores_por_defecto(self):
-        estado = WizardState()
-        self.assertEqual(estado.planner, {"provider": "claude_cli", "model": "opus"})
+class TestExtendedState(unittest.TestCase):
+    def test_default_values(self):
+        state = WizardState()
+        self.assertEqual(state.planner, {"provider": "claude_cli", "model": "opus"})
         self.assertEqual(
-            estado.executor,
+            state.executor,
             {
                 "provider": "openai_compat",
                 "model": "deepseek-v4-flash",
@@ -327,30 +327,30 @@ class TestEstadoAmpliado(unittest.TestCase):
             },
         )
         self.assertEqual(
-            estado.prices,
+            state.prices,
             {
                 "claude-opus-5-5": [4.0, 20.0],
                 "claude-sonnet-5-5": [2.0, 10.0],
                 "deepseek-v4-flash": [0.3, 1.2],
             },
         )
-        self.assertEqual(estado.budget_usd, 3.0)
+        self.assertEqual(state.budget_usd, 3.0)
 
-    def test_precios_no_compartidos(self):
-        estado_a = WizardState()
-        estado_b = WizardState()
-        estado_a.prices["claude-opus-5-5"][0] = 999.0
-        estado_a.prices["nuevo"] = [1.0, 2.0]
-        self.assertNotIn("nuevo", estado_b.prices)
-        self.assertEqual(estado_b.prices["claude-opus-5-5"], [4.0, 20.0])
+    def test_prices_not_shared(self):
+        state_a = WizardState()
+        state_b = WizardState()
+        state_a.prices["claude-opus-5-5"][0] = 999.0
+        state_a.prices["new"] = [1.0, 2.0]
+        self.assertNotIn("new", state_b.prices)
+        self.assertEqual(state_b.prices["claude-opus-5-5"], [4.0, 20.0])
 
-    def test_raiz_usa_ruta_repo_si_no_hay_raiz_repo(self):
-        estado = WizardState(repo_path="C:/repo/sub")
-        self.assertEqual(estado.root(), "C:/repo/sub")
+    def test_root_uses_repo_path_if_no_repo_root(self):
+        state = WizardState(repo_path="C:/repo/sub")
+        self.assertEqual(state.root(), "C:/repo/sub")
 
-    def test_raiz_usa_raiz_repo_si_existe(self):
-        estado = WizardState(repo_path="C:/repo/sub", repo_root="C:/repo")
-        self.assertEqual(estado.root(), "C:/repo")
+    def test_root_uses_repo_root_if_present(self):
+        state = WizardState(repo_path="C:/repo/sub", repo_root="C:/repo")
+        self.assertEqual(state.root(), "C:/repo")
 
 
 if __name__ == "__main__":

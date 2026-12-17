@@ -10,13 +10,13 @@ from pipeline_mcp.mcp.protocol import ErrorHerramienta, Herramienta
 
 def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
     repo = str(argumentos["repo"])
-    comprobaciones = requirements.comprobar_requisitos(repo)
-    correcto = requirements.todo_correcto(comprobaciones)
+    comprobaciones = requirements.check_requirements(repo)
+    correcto = requirements.all_ok(comprobaciones)
     return {
         "todo_correcto": correcto,
-        "raiz": requirements.obtener_raiz_repo(repo) if correcto else "",
+        "raiz": requirements.get_repo_root(repo) if correcto else "",
         "comprobaciones": [
-            {"nombre": x.nombre, "ok": x.ok, "detalle": x.detalle}
+            {"nombre": x.name, "ok": x.ok, "detalle": x.detail}
             for x in comprobaciones
         ],
     }
@@ -24,12 +24,12 @@ def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
 
 def herramienta_crear_commit_inicial(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    comprobacion_git = requirements.comprobar_repo_git(repo)
+    comprobacion_git = requirements.check_git_repo(repo)
     if not comprobacion_git.ok:
-        raise ErrorHerramienta(comprobacion_git.detalle)
-    if requirements.comprobar_primer_commit(repo).ok:
+        raise ErrorHerramienta(comprobacion_git.detail)
+    if requirements.check_first_commit(repo).ok:
         return {"creado": False, "mensaje": "El repositorio ya tiene commits."}
-    ok, mensaje = requirements.crear_commit_inicial(repo)
+    ok, mensaje = requirements.create_initial_commit(repo)
     if not ok:
         raise ErrorHerramienta(mensaje)
     return {"creado": True, "mensaje": mensaje}
