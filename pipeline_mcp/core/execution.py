@@ -1,7 +1,7 @@
-"""Lanzar `run --plan-only` y `execute <id>` del orquestador y leer sus resultados.
+"""Launch the orchestrator's `run --plan-only` and `execute <id>` and read their results.
 
-Sin tkinter. La salida del proceso se entrega línea a línea mediante callbacks
-llamados desde un hilo secundario: la interfaz debe pasarlas a su propio hilo.
+Without tkinter. The process output is delivered line by line through callbacks
+called from a background thread, which the UI must hand over to its own thread.
 """
 
 import json
@@ -14,175 +14,175 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-ARCHIVOS_CONFIGURACION = ("pipeline.json", "CLAUDE.md", ".gitignore")
+CONFIG_FILES = ("pipeline.json", "CLAUDE.md", ".gitignore")
 
-_RE_ID = re.compile(r"\.pipeline[\\/](\d{8}-\d{6})[\\/]")
-
-
-def orden_run(ruta_orquestador: str, raiz: str, peticion: str, python: str | None = None) -> list[str]:
-    """Siempre con --plan-only: el plan se aprueba en la interfaz, no en la terminal."""
-    return [python or sys.executable, "-u", ruta_orquestador, "run", peticion, "--repo", raiz, "--plan-only"]
+_ID_RE = re.compile(r"\.pipeline[\\/](\d{8}-\d{6})[\\/]")
 
 
-def orden_execute(ruta_orquestador: str, raiz: str, run_id: str, python: str | None = None) -> list[str]:
-    return [python or sys.executable, "-u", ruta_orquestador, "execute", run_id, "--repo", raiz]
+def run_command(orchestrator_path: str, root: str, request: str, python: str | None = None) -> list[str]:
+    """Always with --plan-only: the plan is approved in the interface, not in the terminal."""
+    return [python or sys.executable, "-u", orchestrator_path, "run", request, "--repo", root, "--plan-only"]
 
 
-def extraer_run_id(texto: str) -> str | None:
-    """Saca el id de la línea «Pla guardat a …/.pipeline/<id>/issues.md»."""
-    encontrado = _RE_ID.search(texto)
-    return encontrado.group(1) if encontrado else None
+def execute_command(orchestrator_path: str, root: str, run_id: str, python: str | None = None) -> list[str]:
+    return [python or sys.executable, "-u", orchestrator_path, "execute", run_id, "--repo", root]
+
+
+def extract_run_id(text: str) -> str | None:
+    """Extracts the id from the line «Pla guardat a …/.pipeline/<id>/issues.md»."""
+    match = _ID_RE.search(text)
+    return match.group(1) if match else None
 
 
 @dataclass(frozen=True)
-class Ejecucion:
+class Run:
     run_id: str
-    peticion: str
-    rama: str
+    request: str
+    branch: str
     total: int
-    hechas: int
-    fallidas: int
-    pendientes: int
+    done: int
+    failed: int
+    pending: int
 
     @property
-    def resumen(self) -> str:
-        if self.pendientes == self.total:
-            estado = "plan sin ejecutar"
+    def summary(self) -> str:
+        if self.pending == self.total:
+            state = "plan not executed"
         else:
-            estado = f"{self.hechas}/{self.total} hechas"
-            if self.fallidas:
-                estado += f", {self.fallidas} fallidas"
-        peticion = self.peticion if len(self.peticion) <= 60 else self.peticion[:57] + "…"
-        return f"{self.run_id} · {estado} · {peticion}"
+            state = f"{self.done}/{self.total} done"
+            if self.failed:
+                state += f", {self.failed} failed"
+        request = self.request if len(self.request) <= 60 else self.request[:57] + "…"
+        return f"{self.run_id} · {state} · {request}"
 
 
-def listar_ejecuciones(raiz: str) -> list[Ejecucion]:
-    """Ejecuciones de .pipeline/, de la más reciente a la más antigua."""
-    carpeta = Path(raiz) / ".pipeline"
-    if not carpeta.is_dir():
+def list_runs(root: str) -> list[Run]:
+    """Executions in .pipeline/, from newest to oldest."""
+    folder = Path(root) / ".pipeline"
+    if not folder.is_dir():
         return []
-    resultado = []
-    for estado in sorted(carpeta.glob("*/state.json"), reverse=True):
+    result = []
+    for state_file in sorted(folder.glob("*/state.json"), reverse=True):
         try:
-            datos = json.loads(estado.read_text(encoding="utf-8", errors="replace"))
+            data = json.loads(state_file.read_text(encoding="utf-8", errors="replace"))
         except (OSError, ValueError):
             continue
-        issues = datos.get("issues") or []
-        estados = [i.get("status") for i in issues if isinstance(i, dict)]
-        resultado.append(
-            Ejecucion(
-                run_id=estado.parent.name,
-                peticion=str(datos.get("request", "")),
-                rama=str(datos.get("branch", "")),
-                total=len(estados),
-                hechas=estados.count("done"),
-                fallidas=estados.count("failed"),
-                pendientes=estados.count("pending"),
+        issues = data.get("issues") or []
+        statuses = [i.get("status") for i in issues if isinstance(i, dict)]
+        result.append(
+            Run(
+                run_id=state_file.parent.name,
+                request=str(data.get("request", "")),
+                branch=str(data.get("branch", "")),
+                total=len(statuses),
+                done=statuses.count("done"),
+                failed=statuses.count("failed"),
+                pending=statuses.count("pending"),
             )
         )
-    return resultado
+    return result
 
 
-def leer_archivo_ejecucion(raiz: str, run_id: str, nombre: str) -> str | None:
-    """Lee issues.md o report.md de una ejecución. None si no existe."""
-    ruta = Path(raiz) / ".pipeline" / run_id / nombre
+def read_run_file(root: str, run_id: str, name: str) -> str | None:
+    """Reads issues.md or report.md from an execution. None if it does not exist."""
+    path = Path(root) / ".pipeline" / run_id / name
     try:
-        return ruta.read_text(encoding="utf-8", errors="replace")
+        return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
 
 
-def leer_presupuesto(raiz: str) -> float | None:
-    """budget_usd del pipeline.json del repositorio, o None si no se puede leer."""
+def read_budget(root: str) -> float | None:
+    """budget_usd from the repository's pipeline.json, or None if it cannot be read."""
     try:
-        datos = json.loads((Path(raiz) / "pipeline.json").read_text(encoding="utf-8"))
-        return float(datos["budget_usd"])
+        data = json.loads((Path(root) / "pipeline.json").read_text(encoding="utf-8"))
+        return float(data["budget_usd"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
-def _git(raiz: str, *args: str) -> subprocess.CompletedProcess:
+def _git(root: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", "-c", "core.quotePath=false", "-C", raiz, *args], capture_output=True, text=True,
+        ["git", "-c", "core.quotePath=false", "-C", root, *args], capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=30,
     )
 
 
-def cambios_pendientes(raiz: str) -> list[str] | None:
-    """Rutas con cambios sin commit (sin .pipeline/). None si git falla."""
+def pending_changes(root: str) -> list[str] | None:
+    """Paths with uncommitted changes (without .pipeline/). None if git fails."""
     try:
-        resultado = _git(raiz, "status", "--porcelain", "--untracked-files=all")
+        result = _git(root, "status", "--porcelain", "--untracked-files=all")
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
         return None
-    if resultado.returncode != 0:
+    if result.returncode != 0:
         return None
-    rutas = []
-    for linea in resultado.stdout.splitlines():
-        ruta = linea[3:].strip().strip('"')
-        if " -> " in ruta:
-            ruta = ruta.split(" -> ", 1)[1]
-        if ruta and not ruta.startswith(".pipeline/"):
-            rutas.append(ruta)
-    return rutas
+    paths = []
+    for line in result.stdout.splitlines():
+        path = line[3:].strip().strip('"')
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        if path and not path.startswith(".pipeline/"):
+            paths.append(path)
+    return paths
 
 
-def commit_configuracion(raiz: str, rutas: list[str]) -> tuple[bool, str]:
-    """Hace commit solo de los archivos de configuración que estén entre `rutas`."""
-    archivos = [r for r in rutas if r in ARCHIVOS_CONFIGURACION]
-    if not archivos:
-        return False, "No hay archivos de configuración pendientes."
+def commit_config(root: str, paths: list[str]) -> tuple[bool, str]:
+    """Commits only the configuration files that are among `paths`."""
+    files = [r for r in paths if r in CONFIG_FILES]
+    if not files:
+        return False, "No pending configuration files."
     try:
-        add = _git(raiz, "add", "--", *archivos)
+        add = _git(root, "add", "--", *files)
         if add.returncode != 0:
-            return False, add.stderr.strip() or "git add ha fallado."
-        commit = _git(raiz, "commit", "-m", "Configura el pipeline director + ejecutor", "--", *archivos)
+            return False, add.stderr.strip() or "git add failed."
+        commit = _git(root, "commit", "-m", "Configure the planner + executor pipeline", "--", *files)
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
-        return False, "No se ha podido ejecutar git."
+        return False, "Could not run git."
     if commit.returncode != 0:
-        return False, (commit.stderr or commit.stdout).strip() or "git commit ha fallado."
-    return True, "Commit hecho: " + ", ".join(archivos)
+        return False, (commit.stderr or commit.stdout).strip() or "git commit failed."
+    return True, "Commit done: " + ", ".join(files)
 
 
-class Proceso:
-    """Proceso del orquestador con la salida leída línea a línea en un hilo."""
+class Process:
+    """Orchestrator process with output read line by line in a thread."""
 
     def __init__(
         self,
-        orden: list[str],
+        command: list[str],
         cwd: str,
-        al_linea: Callable[[str], None],
-        al_terminar: Callable[[int | None], None],
+        on_line: Callable[[str], None],
+        on_finish: Callable[[int | None], None],
     ) -> None:
-        entorno = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-        opciones = {}
+        env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        options = {}
         if sys.platform.startswith("win"):
-            opciones["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        self._al_linea = al_linea
-        self._al_terminar = al_terminar
+            options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self._on_line = on_line
+        self._on_finish = on_finish
         try:
             self.popen = subprocess.Popen(
-                orden, cwd=cwd or None, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                command, cwd=cwd or None, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                env=entorno, **opciones,
+                env=env, **options,
             )
         except (FileNotFoundError, OSError) as e:
             self.popen = None
-            al_linea(f"No se ha podido lanzar el proceso: {e}")
-            al_terminar(None)
+            on_line(f"Could not launch the process: {e}")
+            on_finish(None)
             return
-        threading.Thread(target=self._leer, daemon=True).start()
+        threading.Thread(target=self._read, daemon=True).start()
 
-    def _leer(self) -> None:
+    def _read(self) -> None:
         assert self.popen and self.popen.stdout
         with self.popen.stdout:
-            for linea in self.popen.stdout:
-                self._al_linea(linea.rstrip("\n"))
-        self._al_terminar(self.popen.wait())
+            for line in self.popen.stdout:
+                self._on_line(line.rstrip("\n"))
+        self._on_finish(self.popen.wait())
 
     @property
-    def activo(self) -> bool:
+    def active(self) -> bool:
         return self.popen is not None and self.popen.poll() is None
 
-    def cancelar(self) -> None:
-        if self.activo:
+    def cancel(self) -> None:
+        if self.active:
             self.popen.terminate()

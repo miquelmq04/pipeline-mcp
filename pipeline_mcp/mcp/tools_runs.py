@@ -95,7 +95,7 @@ def herramienta_planificar(argumentos: dict) -> dict:
         raise ErrorHerramienta("La petición está vacía.")
     orquestrador = resolver_orquestrador(argumentos)
     proceso = lanzar(
-        execution.orden_run(orquestrador, repo, peticion),
+        execution.run_command(orquestrador, repo, peticion),
         repo,
         "planificar",
     )
@@ -118,7 +118,7 @@ def herramienta_ejecutar(argumentos: dict) -> dict:
         )
     orquestrador = resolver_orquestrador(argumentos)
     proceso = lanzar(
-        execution.orden_execute(orquestrador, repo, run_id),
+        execution.execute_command(orquestrador, repo, run_id),
         repo,
         "ejecutar",
         run_id,
@@ -154,7 +154,7 @@ def herramienta_estado_proceso(argumentos: dict) -> dict:
     except OSError:
         texto = ""
 
-    run_id = execution.extraer_run_id(texto) or proceso.run_id
+    run_id = execution.extract_run_id(texto) or proceso.run_id
     return {
         "proceso": proceso.id,
         "tipo": proceso.tipo,
@@ -184,15 +184,15 @@ def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
         "ejecuciones": [
             {
                 "run_id": e.run_id,
-                "peticion": e.peticion,
-                "rama": e.rama,
+                "peticion": e.request,
+                "rama": e.branch,
                 "total": e.total,
-                "hechas": e.hechas,
-                "fallidas": e.fallidas,
-                "pendientes": e.pendientes,
-                "resumen": e.resumen,
+                "hechas": e.done,
+                "fallidas": e.failed,
+                "pendientes": e.pending,
+                "resumen": e.summary,
             }
-            for e in execution.listar_ejecuciones(repo)
+            for e in execution.list_runs(repo)
         ]
     }
 
@@ -200,7 +200,7 @@ def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
 def herramienta_leer_plan(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     run_id = _run_id(argumentos)
-    texto = execution.leer_archivo_ejecucion(repo, run_id, "issues.md")
+    texto = execution.read_run_file(repo, run_id, "issues.md")
     if texto is None:
         raise ErrorHerramienta(
             f"La ejecución {run_id} no tiene plan (issues.md)."
@@ -211,7 +211,7 @@ def herramienta_leer_plan(argumentos: dict) -> dict:
 def herramienta_leer_informe(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
     run_id = _run_id(argumentos)
-    texto = execution.leer_archivo_ejecucion(repo, run_id, "report.md")
+    texto = execution.read_run_file(repo, run_id, "report.md")
     if texto is None:
         raise ErrorHerramienta(
             f"La ejecución {run_id} todavía no tiene informe (report.md): "

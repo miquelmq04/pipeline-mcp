@@ -10,21 +10,21 @@ from pathlib import Path
 from unittest import mock
 
 from pipeline_mcp.core.execution import (
-    Proceso,
-    cambios_pendientes,
-    commit_configuracion,
-    extraer_run_id,
-    leer_archivo_ejecucion,
-    leer_presupuesto,
-    listar_ejecuciones,
-    orden_execute,
-    orden_run,
+    Process,
+    commit_config,
+    execute_command,
+    extract_run_id,
+    list_runs,
+    pending_changes,
+    read_budget,
+    read_run_file,
+    run_command,
 )
 
-FALSO = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
+FAKE = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
 
 
-def _repo_git() -> tempfile.TemporaryDirectory:
+def _git_repo() -> tempfile.TemporaryDirectory:
     tmp = tempfile.TemporaryDirectory()
     for args in (
         ["init", "-q"],
@@ -36,105 +36,105 @@ def _repo_git() -> tempfile.TemporaryDirectory:
     return tmp
 
 
-def _escribir_estado(raiz: Path, run_id: str, peticion: str, estados: list[str]) -> None:
-    carpeta = raiz / ".pipeline" / run_id
-    carpeta.mkdir(parents=True)
-    datos = {"request": peticion, "branch": f"ia/{run_id}", "issues": [{"status": s} for s in estados]}
-    (carpeta / "state.json").write_text(json.dumps(datos), encoding="utf-8")
+def _write_state(root: Path, run_id: str, request: str, statuses: list[str]) -> None:
+    folder = root / ".pipeline" / run_id
+    folder.mkdir(parents=True)
+    data = {"request": request, "branch": f"ia/{run_id}", "issues": [{"status": s} for s in statuses]}
+    (folder / "state.json").write_text(json.dumps(data), encoding="utf-8")
 
 
-class OrdenesTests(unittest.TestCase):
-    def test_orden_run_siempre_plan_only(self):
-        orden = orden_run("o.py", "R", "haz algo", python="py")
-        self.assertEqual(orden, ["py", "-u", "o.py", "run", "haz algo", "--repo", "R", "--plan-only"])
-        self.assertNotIn("--yes", orden)
+class CommandsTests(unittest.TestCase):
+    def test_run_command_always_plan_only(self):
+        command = run_command("o.py", "R", "do something", python="py")
+        self.assertEqual(command, ["py", "-u", "o.py", "run", "do something", "--repo", "R", "--plan-only"])
+        self.assertNotIn("--yes", command)
 
-    def test_orden_execute(self):
-        self.assertEqual(orden_execute("o.py", "R", "1", python="py"), ["py", "-u", "o.py", "execute", "1", "--repo", "R"])
-        self.assertEqual(orden_execute("o.py", "R", "1")[0], sys.executable)
+    def test_execute_command(self):
+        self.assertEqual(execute_command("o.py", "R", "1", python="py"), ["py", "-u", "o.py", "execute", "1", "--repo", "R"])
+        self.assertEqual(execute_command("o.py", "R", "1")[0], sys.executable)
 
-    def test_extraer_run_id(self):
-        self.assertEqual(extraer_run_id("Pla guardat a C:\\r\\.pipeline\\20261217-192912\\issues.md"), "20261217-192912")
-        self.assertEqual(extraer_run_id("Pla guardat a /r/.pipeline/20261217-192912/issues.md"), "20261217-192912")
-        self.assertIsNone(extraer_run_id("Error: algo"))
+    def test_extract_run_id(self):
+        self.assertEqual(extract_run_id("Pla guardat a C:\\r\\.pipeline\\20261217-192912\\issues.md"), "20261217-192912")
+        self.assertEqual(extract_run_id("Pla guardat a /r/.pipeline/20261217-192912/issues.md"), "20261217-192912")
+        self.assertIsNone(extract_run_id("Error: something"))
 
 
-class EjecucionesTests(unittest.TestCase):
-    def test_listar(self):
+class RunsTests(unittest.TestCase):
+    def test_list(self):
         with tempfile.TemporaryDirectory() as tmp:
-            raiz = Path(tmp)
-            self.assertEqual(listar_ejecuciones(tmp), [])
-            _escribir_estado(raiz, "20261201-100000", "antigua", ["done", "failed", "skipped"])
-            _escribir_estado(raiz, "20261202-100000", "x" * 80, ["pending", "pending"])
-            (raiz / ".pipeline" / "roto").mkdir()
-            (raiz / ".pipeline" / "roto" / "state.json").write_text("{", encoding="utf-8")
-            ejecuciones = listar_ejecuciones(tmp)
-            self.assertEqual([e.run_id for e in ejecuciones], ["20261202-100000", "20261201-100000"])
-            self.assertIn("plan sin ejecutar", ejecuciones[0].resumen)
-            self.assertIn("…", ejecuciones[0].resumen)
-            self.assertIn("1/3 hechas, 1 fallidas", ejecuciones[1].resumen)
+            root = Path(tmp)
+            self.assertEqual(list_runs(tmp), [])
+            _write_state(root, "20261201-100000", "old", ["done", "failed", "skipped"])
+            _write_state(root, "20261202-100000", "x" * 80, ["pending", "pending"])
+            (root / ".pipeline" / "roto").mkdir()
+            (root / ".pipeline" / "roto" / "state.json").write_text("{", encoding="utf-8")
+            runs = list_runs(tmp)
+            self.assertEqual([e.run_id for e in runs], ["20261202-100000", "20261201-100000"])
+            self.assertIn("plan not executed", runs[0].summary)
+            self.assertIn("…", runs[0].summary)
+            self.assertIn("1/3 done, 1 failed", runs[1].summary)
 
-    def test_leer_archivos_y_presupuesto(self):
+    def test_read_files_and_budget(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(leer_archivo_ejecucion(tmp, "x", "report.md"))
-            self.assertIsNone(leer_presupuesto(tmp))
+            self.assertIsNone(read_run_file(tmp, "x", "report.md"))
+            self.assertIsNone(read_budget(tmp))
             (Path(tmp) / "pipeline.json").write_text('{"budget_usd": 2.5}', encoding="utf-8")
-            self.assertEqual(leer_presupuesto(tmp), 2.5)
+            self.assertEqual(read_budget(tmp), 2.5)
 
 
 class GitTests(unittest.TestCase):
-    def test_cambios_y_commit_solo_configuracion(self):
-        tmp = _repo_git()
+    def test_pending_changes_and_commit_only_config(self):
+        tmp = _git_repo()
         self.addCleanup(tmp.cleanup)
-        raiz = Path(tmp.name)
-        self.assertEqual(cambios_pendientes(tmp.name), [])
-        (raiz / "pipeline.json").write_text("{}", encoding="utf-8")
-        (raiz / "CLAUDE.md").write_text("# Proyecto con acentos: ñ", encoding="utf-8")
-        (raiz / "código.py").write_text("x = 1\n", encoding="utf-8")
-        (raiz / ".pipeline" / "1").mkdir(parents=True)
-        (raiz / ".pipeline" / "1" / "state.json").write_text("{}", encoding="utf-8")
-        pendientes = cambios_pendientes(tmp.name)
-        self.assertEqual(sorted(pendientes), ["CLAUDE.md", "código.py", "pipeline.json"])
-        ok, mensaje = commit_configuracion(tmp.name, pendientes)
-        self.assertTrue(ok, mensaje)
-        self.assertEqual(cambios_pendientes(tmp.name), ["código.py"])
-        ok, _ = commit_configuracion(tmp.name, ["código.py"])
+        root = Path(tmp.name)
+        self.assertEqual(pending_changes(tmp.name), [])
+        (root / "pipeline.json").write_text("{}", encoding="utf-8")
+        (root / "CLAUDE.md").write_text("# Proyecto con acentos: ñ", encoding="utf-8")
+        (root / "código.py").write_text("x = 1\n", encoding="utf-8")
+        (root / ".pipeline" / "1").mkdir(parents=True)
+        (root / ".pipeline" / "1" / "state.json").write_text("{}", encoding="utf-8")
+        pending = pending_changes(tmp.name)
+        self.assertEqual(sorted(pending), ["CLAUDE.md", "código.py", "pipeline.json"])
+        ok, message = commit_config(tmp.name, pending)
+        self.assertTrue(ok, message)
+        self.assertEqual(pending_changes(tmp.name), ["código.py"])
+        ok, _ = commit_config(tmp.name, ["código.py"])
         self.assertFalse(ok)
 
-    def test_carpeta_que_no_es_repo(self):
+    def test_folder_not_a_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(cambios_pendientes(tmp))
+            self.assertIsNone(pending_changes(tmp))
 
 
-class ProcesoTests(unittest.TestCase):
-    def test_lee_lineas_en_vivo(self):
-        lineas, fin = [], threading.Event()
-        codigos = []
-        Proceso(
-            [sys.executable, "-u", "-c", "print('uno'); print('dos ✓')"], "",
-            al_linea=lineas.append,
-            al_terminar=lambda c: (codigos.append(c), fin.set()),
+class ProcessTests(unittest.TestCase):
+    def test_reads_lines_live(self):
+        lines, finished = [], threading.Event()
+        codes = []
+        Process(
+            [sys.executable, "-u", "-c", "print('one'); print('two ✓')"], "",
+            on_line=lines.append,
+            on_finish=lambda c: (codes.append(c), finished.set()),
         )
-        self.assertTrue(fin.wait(10))
-        self.assertEqual(lineas, ["uno", "dos ✓"])
-        self.assertEqual(codigos, [0])
+        self.assertTrue(finished.wait(10))
+        self.assertEqual(lines, ["one", "two ✓"])
+        self.assertEqual(codes, [0])
 
-    def test_cancelar(self):
-        fin = threading.Event()
-        proceso = Proceso(
+    def test_cancel(self):
+        finished = threading.Event()
+        process = Process(
             [sys.executable, "-c", "import time; time.sleep(30)"], "",
-            al_linea=lambda l: None, al_terminar=lambda c: fin.set(),
+            on_line=lambda l: None, on_finish=lambda c: finished.set(),
         )
-        self.assertTrue(proceso.activo)
-        proceso.cancelar()
-        self.assertTrue(fin.wait(10))
-        self.assertFalse(proceso.activo)
+        self.assertTrue(process.active)
+        process.cancel()
+        self.assertTrue(finished.wait(10))
+        self.assertFalse(process.active)
 
-    def test_orden_inexistente(self):
-        lineas, codigos = [], []
-        Proceso(["no-existe-este-programa-xyz"], "", lineas.append, codigos.append)
-        self.assertEqual(codigos, [None])
-        self.assertTrue(lineas)
+    def test_nonexistent_command(self):
+        lines, codes = [], []
+        Process(["no-existe-este-programa-xyz"], "", lines.append, codes.append)
+        self.assertEqual(codes, [None])
+        self.assertTrue(lines)
 
 
 if __name__ == "__main__":
