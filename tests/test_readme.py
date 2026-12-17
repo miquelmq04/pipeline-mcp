@@ -30,6 +30,23 @@ class TestReadme(unittest.TestCase):
         self.assertIn("https://github.com/miquelmq04/pipeline-mcp", self.text)
         self.assertNotIn("<URL-del-repositorio>", self.text)
 
+    def test_how_it_works_diagram(self):
+        self.assertIn("```mermaid", self.text)
+        self.assertIn("## How it works", self.text)
+        self.assertIn("## Requirements", self.text)
+        self.assertLess(
+            self.text.index("## How it works"), self.text.index("## Requirements")
+        )
+        self.assertLess(
+            self.text.index("## What it is"), self.text.index("## How it works")
+        )
+        start = self.text.index("```mermaid") + len("```mermaid")
+        end = self.text.index("```", start)
+        block = self.text[start:end]
+        for word in ("Planner", "Executor", "ia/"):
+            with self.subTest(word=word):
+                self.assertIn(word, block)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,39 @@ The agent acts as your intermediary: the planner (a strong model) plans and revi
 
 There is no graphical interface and no dependencies: Python standard library only.
 
+## How it works
+
+The diagram shows who does what when you ask your agent for a feature.
+
+```mermaid
+flowchart TD
+    you([You]) -->|"ask for a feature"| agent["Your agent<br/>Claude Code · Codex · Cursor"]
+    agent -->|"MCP tools: plan, execute, process_status…"| mcp["pipeline-mcp"]
+    mcp -->|"run --plan-only / execute"| orch["orquestrador.py"]
+    orch --> planner["Planner<br/>strong model, e.g. Opus via subscription"]
+    planner -->|"writes issues.md"| plan[/"Plan: small, detailed issues"/]
+    plan -->|"you approve"| loop
+    subgraph loop["For each issue"]
+        direction TB
+        executor["Executor<br/>cheap model, e.g. DeepSeek"] -->|"writes code"| tests{"Tests pass?"}
+        tests -->|"yes"| review{"Planner reviews the diff"}
+        tests -->|"no, retry with the error"| executor
+        review -->|"changes requested"| executor
+    end
+    review -->|"approved"| branch[("Branch ia/&lt;id&gt; + report.md")]
+    branch -->|"you review and merge"| main(["Your main branch"])
+    key["request_key: local masked window"] -.->|"key goes straight to .env, never to the agent"| env[(".env")]
+```
+
+1. You ask your agent for a feature; it calls the pipeline-mcp tools.
+2. The planner reads the repository and writes small, detailed issues.
+3. You review and approve the plan.
+4. For each issue the executor writes the code, the tests run and the planner reviews the diff; a failed issue is retried up to `max_attempts` times with the feedback.
+5. Everything lands on a branch `ia/<id>` with `report.md` (cost included).
+6. You review the branch and merge it yourself: the pipeline never pushes or merges.
+
+API keys go from a local masked window (`request_key`) straight to `.env` and never pass through the agent.
+
 ## Requirements
 
 - Python 3.10 or later.
