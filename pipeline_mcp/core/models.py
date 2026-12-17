@@ -1,74 +1,74 @@
-"""Lógica de modelos para el asistente: preajustes, tipos de acceso y validación.
+"""Model logic for the wizard: presets, access types and validation.
 
-Este módulo no depende de tkinter: construye los dicts de configuración del
-planner y del executor que acabarán en el pipeline.json, define los preajustes
-ofrecidos en el paso 2 del asistente y valida las configuraciones resultantes.
+This module does not depend on tkinter: it builds the planner and executor
+configuration dicts that end up in pipeline.json, defines the presets offered
+in step 2 of the wizard and validates the resulting configurations.
 """
 
 import re
 from dataclasses import dataclass, field
 
-ACCESO_SUSCRIPCION = "suscripcion"
-ACCESO_ANTHROPIC = "anthropic"
-ACCESO_OPENAI = "openai_compat"
-ACCESO_CLI = "cli"
+ACCESS_SUBSCRIPTION = "subscription"
+ACCESS_ANTHROPIC = "anthropic"
+ACCESS_OPENAI = "openai_compat"
+ACCESS_CLI = "cli"
 
-NOMBRES_ACCESO = {
-    ACCESO_SUSCRIPCION: "Suscripción de Claude Code",
-    ACCESO_ANTHROPIC: "API de Anthropic",
-    ACCESO_OPENAI: "API compatible con OpenAI",
-    ACCESO_CLI: "Otra orden (CLI)",
+ACCESS_NAMES = {
+    ACCESS_SUBSCRIPTION: "Claude Code subscription",
+    ACCESS_ANTHROPIC: "Anthropic API",
+    ACCESS_OPENAI: "OpenAI-compatible API",
+    ACCESS_CLI: "Other command (CLI)",
 }
 
-CLAVE_ANTHROPIC = "PIPELINE_ANTHROPIC_KEY"
-CLAVE_PROHIBIDA = "ANTHROPIC_API_KEY"
+ANTHROPIC_KEY_VAR = "PIPELINE_ANTHROPIC_KEY"
+FORBIDDEN_KEY_VAR = "ANTHROPIC_API_KEY"
 
-_RE_VARIABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_VARIABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 @dataclass(frozen=True)
-class Preajuste:
-    """Preajuste seleccionable en el paso 2 del asistente.
+class Preset:
+    """Preset selectable in step 2 of the wizard.
 
-    Un ``config`` vacío significa «Personalizado».
+    An empty ``config`` means "Custom".
     """
 
-    nombre: str
+    name: str
     config: dict = field(default_factory=dict)
-    pide_modelo: bool = False
+    asks_model: bool = False
 
 
-PREAJUSTES_DIRECTORA = [
-    Preajuste(
-        "Suscripción de Claude Code · opus (recomendado)",
+PLANNER_PRESETS = [
+    Preset(
+        "Claude Code subscription · opus (recommended)",
         {"provider": "claude_cli", "model": "opus"},
     ),
-    Preajuste(
-        "Suscripción de Claude Code · sonnet",
+    Preset(
+        "Claude Code subscription · sonnet",
         {"provider": "claude_cli", "model": "sonnet"},
     ),
-    Preajuste(
-        "API de Anthropic · claude-opus-5-5",
+    Preset(
+        "Anthropic API · claude-opus-5-5",
         {
             "provider": "anthropic",
             "model": "claude-opus-5-5",
-            "key_env": CLAVE_ANTHROPIC,
+            "key_env": ANTHROPIC_KEY_VAR,
         },
     ),
-    Preajuste(
-        "API de Anthropic · claude-sonnet-5-5",
+    Preset(
+        "Anthropic API · claude-sonnet-5-5",
         {
             "provider": "anthropic",
             "model": "claude-sonnet-5-5",
-            "key_env": CLAVE_ANTHROPIC,
+            "key_env": ANTHROPIC_KEY_VAR,
         },
     ),
-    Preajuste("Personalizado"),
+    Preset("Custom"),
 ]
 
-PREAJUSTES_EJECUTORA = [
-    Preajuste(
-        "DeepSeek · deepseek-v4-flash (recomendado)",
+EXECUTOR_PRESETS = [
+    Preset(
+        "DeepSeek · deepseek-v4-flash (recommended)",
         {
             "provider": "openai_compat",
             "model": "deepseek-v4-flash",
@@ -76,104 +76,104 @@ PREAJUSTES_EJECUTORA = [
             "key_env": "DEEPSEEK_API_KEY",
         },
     ),
-    Preajuste(
-        "OpenRouter (escribe el modelo)",
+    Preset(
+        "OpenRouter (type the model)",
         {
             "provider": "openai_compat",
             "model": "",
             "base_url": "https://openrouter.ai/api/v1",
             "key_env": "OPENROUTER_API_KEY",
         },
-        pide_modelo=True,
+        asks_model=True,
     ),
-    Preajuste("Personalizado"),
+    Preset("Custom"),
 ]
 
 
-def construir_config(
-    acceso: str,
-    modelo: str = "",
+def build_config(
+    access: str,
+    model: str = "",
     base_url: str = "",
     key_env: str = "",
-    orden: str = "",
+    command: str = "",
 ) -> dict:
-    """Construye el dict de configuración de un modelo según el tipo de acceso."""
-    modelo = modelo.strip()
+    """Build the configuration dict for a model according to the access type."""
+    model = model.strip()
     base_url = base_url.strip()
     key_env = key_env.strip()
-    orden = orden.strip()
+    command = command.strip()
 
-    if acceso == ACCESO_SUSCRIPCION:
-        return {"provider": "claude_cli", "model": modelo}
-    if acceso == ACCESO_ANTHROPIC:
+    if access == ACCESS_SUBSCRIPTION:
+        return {"provider": "claude_cli", "model": model}
+    if access == ACCESS_ANTHROPIC:
         return {
             "provider": "anthropic",
-            "model": modelo,
-            "key_env": CLAVE_ANTHROPIC,
+            "model": model,
+            "key_env": ANTHROPIC_KEY_VAR,
         }
-    if acceso == ACCESO_OPENAI:
+    if access == ACCESS_OPENAI:
         return {
             "provider": "openai_compat",
-            "model": modelo,
+            "model": model,
             "base_url": base_url,
             "key_env": key_env,
         }
-    if acceso == ACCESO_CLI:
-        config = {"provider": "cli", "command": orden}
-        if modelo:
-            config["model"] = modelo
+    if access == ACCESS_CLI:
+        config = {"provider": "cli", "command": command}
+        if model:
+            config["model"] = model
         return config
-    raise ValueError(f"Tipo de acceso desconocido: {acceso!r}")
+    raise ValueError(f"Unknown access type: {access!r}")
 
 
-def acceso_de_config(config: dict) -> str:
-    """Devuelve el tipo de acceso correspondiente a un dict de configuración."""
+def access_from_config(config: dict) -> str:
+    """Return the access type corresponding to a configuration dict."""
     provider = config.get("provider")
     if provider == "claude_cli":
-        return ACCESO_SUSCRIPCION
+        return ACCESS_SUBSCRIPTION
     if provider == "anthropic":
-        return ACCESO_ANTHROPIC
+        return ACCESS_ANTHROPIC
     if provider == "openai_compat":
-        return ACCESO_OPENAI
+        return ACCESS_OPENAI
     if provider == "cli":
-        return ACCESO_CLI
-    return ACCESO_SUSCRIPCION
+        return ACCESS_CLI
+    return ACCESS_SUBSCRIPTION
 
 
-def validar_config(config: dict) -> list[str]:
-    """Valida un dict de configuración y devuelve la lista de errores."""
-    errores: list[str] = []
+def validate_config(config: dict) -> list[str]:
+    """Validate a configuration dict and return the list of errors."""
+    errors: list[str] = []
     provider = config.get("provider")
 
     if provider in ("claude_cli", "anthropic", "openai_compat"):
         if not (config.get("model") or "").strip():
-            errores.append("Falta el modelo.")
+            errors.append("Missing model.")
     elif provider == "cli":
         if not (config.get("command") or "").strip():
-            errores.append("Falta la orden.")
+            errors.append("Missing command.")
     else:
-        return ["Proveedor desconocido."]
+        return ["Unknown provider."]
 
     if provider == "openai_compat":
         if not (config.get("base_url") or "").strip():
-            errores.append("Falta la URL base.")
+            errors.append("Missing base URL.")
         if not (config.get("key_env") or "").strip():
-            errores.append("Falta el nombre de la variable de la clave.")
+            errors.append("Missing key variable name.")
 
     key_env = (config.get("key_env") or "").strip()
     if key_env:
-        if key_env == CLAVE_PROHIBIDA:
-            errores.append(
-                "No uses ANTHROPIC_API_KEY: usa PIPELINE_ANTHROPIC_KEY."
+        if key_env == FORBIDDEN_KEY_VAR:
+            errors.append(
+                "Do not use ANTHROPIC_API_KEY: use PIPELINE_ANTHROPIC_KEY."
             )
-        elif not _RE_VARIABLE.match(key_env):
-            errores.append("El nombre de la variable no es válido.")
+        elif not _VARIABLE_RE.match(key_env):
+            errors.append("The variable name is not valid.")
 
-    return errores
+    return errors
 
 
-def variables_necesarias(*configs: dict) -> list[str]:
-    """Devuelve los nombres de variables de entorno necesarios, sin repetir."""
+def required_variables(*configs: dict) -> list[str]:
+    """Return the names of the required environment variables, without duplicates."""
     variables = set()
     for config in configs:
         key_env = (config.get("key_env") or "").strip()
@@ -182,6 +182,21 @@ def variables_necesarias(*configs: dict) -> list[str]:
     return sorted(variables)
 
 
-def usa_suscripcion(*configs: dict) -> bool:
-    """Indica si alguna de las configuraciones usa la suscripción de Claude Code."""
+def uses_subscription(*configs: dict) -> bool:
+    """Indicate whether any of the configurations uses the Claude Code subscription."""
     return any(config.get("provider") == "claude_cli" for config in configs)
+
+
+# Temporary aliases for callers not yet translated; removed in a later issue.
+ACCESO_SUSCRIPCION = ACCESS_SUBSCRIPTION
+ACCESO_ANTHROPIC = ACCESS_ANTHROPIC
+ACCESO_OPENAI = ACCESS_OPENAI
+ACCESO_CLI = ACCESS_CLI
+NOMBRES_ACCESO = ACCESS_NAMES
+CLAVE_ANTHROPIC = ANTHROPIC_KEY_VAR
+CLAVE_PROHIBIDA = FORBIDDEN_KEY_VAR
+construir_config = build_config
+acceso_de_config = access_from_config
+validar_config = validate_config
+variables_necesarias = required_variables
+usa_suscripcion = uses_subscription

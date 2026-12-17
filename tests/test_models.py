@@ -1,23 +1,23 @@
-"""Tests de la lógica de modelos del asistente."""
+"""Tests for the wizard model logic."""
 
 import unittest
 
 from pipeline_mcp.core.models import (
-    ACCESO_ANTHROPIC,
-    ACCESO_CLI,
-    ACCESO_OPENAI,
-    ACCESO_SUSCRIPCION,
-    CLAVE_ANTHROPIC,
-    CLAVE_PROHIBIDA,
-    NOMBRES_ACCESO,
-    PREAJUSTES_DIRECTORA,
-    PREAJUSTES_EJECUTORA,
-    Preajuste,
-    acceso_de_config,
-    construir_config,
-    usa_suscripcion,
-    validar_config,
-    variables_necesarias,
+    ACCESS_ANTHROPIC,
+    ACCESS_CLI,
+    ACCESS_NAMES,
+    ACCESS_OPENAI,
+    ACCESS_SUBSCRIPTION,
+    ANTHROPIC_KEY_VAR,
+    EXECUTOR_PRESETS,
+    FORBIDDEN_KEY_VAR,
+    PLANNER_PRESETS,
+    Preset,
+    access_from_config,
+    build_config,
+    required_variables,
+    uses_subscription,
+    validate_config,
 )
 
 try:
@@ -26,31 +26,31 @@ except ImportError:  # pragma: no cover
     from pipeline_mcp.core.state import WizardState
 
 
-class TestConstantes(unittest.TestCase):
-    def test_nombres_acceso(self):
+class TestConstants(unittest.TestCase):
+    def test_access_names(self):
         self.assertEqual(
-            set(NOMBRES_ACCESO),
+            set(ACCESS_NAMES),
             {
-                ACCESO_SUSCRIPCION,
-                ACCESO_ANTHROPIC,
-                ACCESO_OPENAI,
-                ACCESO_CLI,
+                ACCESS_SUBSCRIPTION,
+                ACCESS_ANTHROPIC,
+                ACCESS_OPENAI,
+                ACCESS_CLI,
             },
         )
-        self.assertEqual(CLAVE_ANTHROPIC, "PIPELINE_ANTHROPIC_KEY")
-        self.assertEqual(CLAVE_PROHIBIDA, "ANTHROPIC_API_KEY")
+        self.assertEqual(ANTHROPIC_KEY_VAR, "PIPELINE_ANTHROPIC_KEY")
+        self.assertEqual(FORBIDDEN_KEY_VAR, "ANTHROPIC_API_KEY")
 
 
-class TestConstruirConfig(unittest.TestCase):
-    def test_suscripcion(self):
-        config = construir_config(ACCESO_SUSCRIPCION, modelo="  opus  ")
+class TestBuildConfig(unittest.TestCase):
+    def test_subscription(self):
+        config = build_config(ACCESS_SUBSCRIPTION, model="  opus  ")
         self.assertEqual(config, {"provider": "claude_cli", "model": "opus"})
 
-    def test_anthropic_fuerza_clave(self):
-        config = construir_config(
-            ACCESO_ANTHROPIC,
-            modelo=" claude-opus-5-5 ",
-            key_env="OTRA_CLAVE",
+    def test_anthropic_forces_key(self):
+        config = build_config(
+            ACCESS_ANTHROPIC,
+            model=" claude-opus-5-5 ",
+            key_env="OTHER_KEY",
         )
         self.assertEqual(
             config,
@@ -62,9 +62,9 @@ class TestConstruirConfig(unittest.TestCase):
         )
 
     def test_openai_compat(self):
-        config = construir_config(
-            ACCESO_OPENAI,
-            modelo=" deepseek-v4-flash ",
+        config = build_config(
+            ACCESS_OPENAI,
+            model=" deepseek-v4-flash ",
             base_url=" https://api.deepseek.com ",
             key_env=" DEEPSEEK_API_KEY ",
         )
@@ -78,96 +78,96 @@ class TestConstruirConfig(unittest.TestCase):
             },
         )
 
-    def test_cli_sin_modelo(self):
-        config = construir_config(ACCESO_CLI, orden="  mi-cli --code  ")
-        self.assertEqual(config, {"provider": "cli", "command": "mi-cli --code"})
+    def test_cli_without_model(self):
+        config = build_config(ACCESS_CLI, command="  my-cli --code  ")
+        self.assertEqual(config, {"provider": "cli", "command": "my-cli --code"})
         self.assertNotIn("model", config)
 
-    def test_cli_con_modelo(self):
-        config = construir_config(ACCESO_CLI, modelo=" m1 ", orden="mi-cli")
+    def test_cli_with_model(self):
+        config = build_config(ACCESS_CLI, model=" m1 ", command="my-cli")
         self.assertEqual(
             config,
-            {"provider": "cli", "command": "mi-cli", "model": "m1"},
+            {"provider": "cli", "command": "my-cli", "model": "m1"},
         )
 
-    def test_acceso_desconocido(self):
+    def test_unknown_access(self):
         with self.assertRaises(ValueError):
-            construir_config("desconocido", modelo="x")
+            build_config("unknown", model="x")
 
 
-class TestAccesoDeConfig(unittest.TestCase):
-    def test_ida_y_vuelta(self):
-        casos = [
-            (ACCESO_SUSCRIPCION, {"modelo": "opus"}),
-            (ACCESO_ANTHROPIC, {"modelo": "claude-opus-5-5"}),
+class TestAccessFromConfig(unittest.TestCase):
+    def test_round_trip(self):
+        cases = [
+            (ACCESS_SUBSCRIPTION, {"model": "opus"}),
+            (ACCESS_ANTHROPIC, {"model": "claude-opus-5-5"}),
             (
-                ACCESO_OPENAI,
+                ACCESS_OPENAI,
                 {
-                    "modelo": "deepseek-v4-flash",
+                    "model": "deepseek-v4-flash",
                     "base_url": "https://api.deepseek.com",
                     "key_env": "DEEPSEEK_API_KEY",
                 },
             ),
-            (ACCESO_CLI, {"orden": "mi-cli"}),
+            (ACCESS_CLI, {"command": "my-cli"}),
         ]
-        for acceso, kwargs in casos:
-            with self.subTest(acceso=acceso):
-                config = construir_config(acceso, **kwargs)
-                self.assertEqual(acceso_de_config(config), acceso)
+        for access, kwargs in cases:
+            with self.subTest(access=access):
+                config = build_config(access, **kwargs)
+                self.assertEqual(access_from_config(config), access)
 
-    def test_provider_desconocido_devuelve_suscripcion(self):
+    def test_unknown_provider_returns_subscription(self):
         self.assertEqual(
-            acceso_de_config({"provider": "raro"}), ACCESO_SUSCRIPCION
+            access_from_config({"provider": "weird"}), ACCESS_SUBSCRIPTION
         )
 
 
-class TestValidarConfig(unittest.TestCase):
-    def test_preajustes_validos_excepto_openrouter(self):
-        for preajuste in PREAJUSTES_DIRECTORA:
-            if not preajuste.config:
+class TestValidateConfig(unittest.TestCase):
+    def test_presets_valid_except_openrouter(self):
+        for preset in PLANNER_PRESETS:
+            if not preset.config:
                 continue
-            with self.subTest(preajuste=preajuste.nombre):
-                self.assertEqual(validar_config(preajuste.config), [])
+            with self.subTest(preset=preset.name):
+                self.assertEqual(validate_config(preset.config), [])
 
-        for preajuste in PREAJUSTES_EJECUTORA:
-            if not preajuste.config or preajuste.pide_modelo:
+        for preset in EXECUTOR_PRESETS:
+            if not preset.config or preset.asks_model:
                 continue
-            with self.subTest(preajuste=preajuste.nombre):
-                self.assertEqual(validar_config(preajuste.config), [])
+            with self.subTest(preset=preset.name):
+                self.assertEqual(validate_config(preset.config), [])
 
-        openrouter = PREAJUSTES_EJECUTORA[1]
-        self.assertTrue(openrouter.pide_modelo)
-        self.assertEqual(validar_config(openrouter.config), ["Falta el modelo."])
+        openrouter = EXECUTOR_PRESETS[1]
+        self.assertTrue(openrouter.asks_model)
+        self.assertEqual(validate_config(openrouter.config), ["Missing model."])
 
-    def test_modelo_vacio(self):
+    def test_empty_model(self):
         for provider in ("claude_cli", "anthropic", "openai_compat"):
             with self.subTest(provider=provider):
                 config = {"provider": provider, "model": ""}
-                self.assertIn("Falta el modelo.", validar_config(config))
+                self.assertIn("Missing model.", validate_config(config))
 
-    def test_openai_compat_faltan_campos(self):
-        errores = validar_config(
+    def test_openai_compat_missing_fields(self):
+        errors = validate_config(
             {"provider": "openai_compat", "model": "m", "base_url": "", "key_env": ""}
         )
-        self.assertIn("Falta la URL base.", errores)
-        self.assertIn("Falta el nombre de la variable de la clave.", errores)
+        self.assertIn("Missing base URL.", errors)
+        self.assertIn("Missing key variable name.", errors)
 
-    def test_cli_sin_orden(self):
-        self.assertIn("Falta la orden.", validar_config({"provider": "cli"}))
+    def test_cli_without_command(self):
+        self.assertIn("Missing command.", validate_config({"provider": "cli"}))
 
-    def test_nombre_variable_invalido(self):
-        errores = validar_config(
+    def test_invalid_variable_name(self):
+        errors = validate_config(
             {
                 "provider": "openai_compat",
                 "model": "m",
                 "base_url": "https://x",
-                "key_env": "1 MALA",
+                "key_env": "1 BAD",
             }
         )
-        self.assertEqual(errores, ["El nombre de la variable no es válido."])
+        self.assertEqual(errors, ["The variable name is not valid."])
 
-    def test_clave_prohibida(self):
-        errores = validar_config(
+    def test_forbidden_key(self):
+        errors = validate_config(
             {
                 "provider": "openai_compat",
                 "model": "m",
@@ -176,54 +176,54 @@ class TestValidarConfig(unittest.TestCase):
             }
         )
         self.assertEqual(
-            errores, ["No uses ANTHROPIC_API_KEY: usa PIPELINE_ANTHROPIC_KEY."]
+            errors, ["Do not use ANTHROPIC_API_KEY: use PIPELINE_ANTHROPIC_KEY."]
         )
 
-    def test_proveedor_desconocido(self):
+    def test_unknown_provider(self):
         self.assertEqual(
-            validar_config({"provider": "raro"}), ["Proveedor desconocido."]
+            validate_config({"provider": "weird"}), ["Unknown provider."]
         )
 
 
-class TestVariablesYPreajustes(unittest.TestCase):
-    def test_variables_necesarias_por_defecto(self):
-        estado = WizardState()
+class TestVariablesAndPresets(unittest.TestCase):
+    def test_required_variables_default(self):
+        state = WizardState()
         self.assertEqual(
-            variables_necesarias(estado.planner, estado.executor),
+            required_variables(state.planner, state.executor),
             ["DEEPSEEK_API_KEY"],
         )
 
-    def test_variables_necesarias_sin_repetir_y_ordenadas(self):
+    def test_required_variables_unique_and_sorted(self):
         configs = [
             {"provider": "openai_compat", "key_env": "Z_KEY"},
             {"provider": "openai_compat", "key_env": "A_KEY"},
             {"provider": "openai_compat", "key_env": "Z_KEY"},
             {"provider": "claude_cli"},
         ]
-        self.assertEqual(variables_necesarias(*configs), ["A_KEY", "Z_KEY"])
+        self.assertEqual(required_variables(*configs), ["A_KEY", "Z_KEY"])
 
-    def test_usa_suscripcion(self):
-        cli = construir_config(ACCESO_SUSCRIPCION, modelo="opus")
-        api = construir_config(ACCESO_ANTHROPIC, modelo="claude-opus-5-5")
-        self.assertTrue(usa_suscripcion(cli))
-        self.assertTrue(usa_suscripcion(api, cli))
-        self.assertFalse(usa_suscripcion(api))
-        self.assertFalse(usa_suscripcion())
+    def test_uses_subscription(self):
+        cli = build_config(ACCESS_SUBSCRIPTION, model="opus")
+        api = build_config(ACCESS_ANTHROPIC, model="claude-opus-5-5")
+        self.assertTrue(uses_subscription(cli))
+        self.assertTrue(uses_subscription(api, cli))
+        self.assertFalse(uses_subscription(api))
+        self.assertFalse(uses_subscription())
 
-    def test_ningun_preajuste_sugiere_clave_prohibida(self):
-        for preajuste in PREAJUSTES_DIRECTORA + PREAJUSTES_EJECUTORA:
-            with self.subTest(preajuste=preajuste.nombre):
-                self.assertNotIn("ANTHROPIC_API_KEY", repr(preajuste.config))
-                self.assertNotIn("ANTHROPIC_API_KEY", preajuste.nombre)
+    def test_no_preset_suggests_forbidden_key(self):
+        for preset in PLANNER_PRESETS + EXECUTOR_PRESETS:
+            with self.subTest(preset=preset.name):
+                self.assertNotIn("ANTHROPIC_API_KEY", repr(preset.config))
+                self.assertNotIn("ANTHROPIC_API_KEY", preset.name)
 
-    def test_preajustes_por_defecto_coinciden_con_estado(self):
-        estado = WizardState()
-        self.assertEqual(PREAJUSTES_DIRECTORA[0].config, estado.planner)
-        self.assertEqual(PREAJUSTES_EJECUTORA[0].config, estado.executor)
+    def test_default_presets_match_state(self):
+        state = WizardState()
+        self.assertEqual(PLANNER_PRESETS[0].config, state.planner)
+        self.assertEqual(EXECUTOR_PRESETS[0].config, state.executor)
 
-    def test_preajuste_personalizado_tiene_config_vacia(self):
-        self.assertEqual(PREAJUSTES_DIRECTORA[-1], Preajuste("Personalizado"))
-        self.assertEqual(PREAJUSTES_EJECUTORA[-1].config, {})
+    def test_custom_preset_has_empty_config(self):
+        self.assertEqual(PLANNER_PRESETS[-1], Preset("Custom"))
+        self.assertEqual(EXECUTOR_PRESETS[-1].config, {})
 
 
 if __name__ == "__main__":

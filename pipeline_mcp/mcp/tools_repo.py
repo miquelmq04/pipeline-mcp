@@ -79,7 +79,7 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
     if not isinstance(planner, dict) or not isinstance(executor, dict):
         raise ErrorHerramienta("planner y executor deben ser objetos.")
     for nombre, cfg in (("planner", planner), ("executor", executor)):
-        errores = models.validar_config(cfg)
+        errores = models.validate_config(cfg)
         if errores:
             raise ErrorHerramienta(nombre + ": " + " ".join(errores))
     test_command = str(argumentos.get("test_command") or "")
@@ -113,8 +113,8 @@ def herramienta_escribir_configuracion(argumentos: dict) -> dict:
         )
     return {
         "escritos": [Path(e).name for e in escritos],
-        "variables_necesarias": models.variables_necesarias(planner, executor),
-        "usa_suscripcion": models.usa_suscripcion(planner, executor),
+        "variables_necesarias": models.required_variables(planner, executor),
+        "usa_suscripcion": models.uses_subscription(planner, executor),
     }
 
 
