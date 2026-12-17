@@ -24,7 +24,7 @@ class TestMain(unittest.TestCase):
                 principal.main(["--help"])
         self.assertIn(cm.exception.code, (0, None))
         salida = buf.getvalue()
-        self.assertIn("PIPELINE_ORQUESTRADOR", salida)
+        self.assertIn("PIPELINE_ORCHESTRATOR", salida)
         self.assertIn("MCP", salida)
 
     def test_orquestrador_fija_variable(self):
@@ -35,7 +35,7 @@ class TestMain(unittest.TestCase):
         ), patch.object(principal.sys, "stdout", io.StringIO()):
             principal.main(["--orquestrador", "/ruta/orq.py"])
             self.assertEqual(
-                os.environ["PIPELINE_ORQUESTRADOR"], "/ruta/orq.py"
+                os.environ["PIPELINE_ORCHESTRATOR"], "/ruta/orq.py"
             )
         servir_falso.assert_called_once()
 

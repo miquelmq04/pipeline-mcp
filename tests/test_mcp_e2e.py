@@ -44,7 +44,7 @@ class ClienteMCP:
             os.environ,
             PYTHONUTF8="1",
             PYTHONIOENCODING="utf-8",
-            PIPELINE_ORQUESTRADOR=FALSO,
+            PIPELINE_ORCHESTRATOR=FALSO,
         )
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "pipeline_mcp.mcp"],

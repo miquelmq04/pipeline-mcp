@@ -14,7 +14,7 @@ herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz g
 - `pipeline_mcp/mcp/`: el servidor MCP.
   - `protocolo.py`: JSON-RPC 2.0 por stdio, sin dependencias.
   - `herramientas.py`: registro de herramientas (nombre, descripción, inputSchema, función).
-  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orquestrador RUTA` (fija `PIPELINE_ORQUESTRADOR`).
+  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orquestrador RUTA` (fija `PIPELINE_ORCHESTRATOR`).
 - `tests/`: tests con unittest (`test_*.py`). `tests/orquestrador_falso.py` imita al
   orquestador real para probar sin gastar tokens.
 - `pipeline.json`: configuración del pipeline de este propio repositorio.
@@ -51,8 +51,8 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
   devuelven enseguida un identificador de proceso. `estado_proceso` dice si ha terminado,
   el código de salida, el `run_id` y las últimas líneas de la salida.
 - `listar_ejecuciones`, `leer_plan`, `leer_informe`.
-- La ruta de `orquestrador.py` sale de la variable `PIPELINE_ORQUESTRADOR` o de
-  `~/.pipeline-wizard.json`; las herramientas que la usan también aceptan `orquestrador`.
+- La ruta de `orquestrador.py` sale de la variable `PIPELINE_ORCHESTRATOR` o de
+  `~/.pipeline-mcp.json`; las herramientas que la usan también aceptan `orquestrador`.
 
 ## Convenciones
 - Python 3.13, solo la biblioteca estándar. No se añaden dependencias sin acordarlo.

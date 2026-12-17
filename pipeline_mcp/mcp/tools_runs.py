@@ -11,11 +11,11 @@ from pathlib import Path
 from pipeline_mcp.core import execution
 from pipeline_mcp.core.diagnostics import run_doctor
 from pipeline_mcp.mcp.common import (
-    PROPIEDAD_ORQUESTRADOR,
-    PROPIEDAD_REPO,
-    esquema,
-    resolver_orquestrador,
-    ruta_repo,
+    ORCHESTRATOR_PROPERTY,
+    REPO_PROPERTY,
+    repo_path,
+    resolve_orchestrator,
+    schema,
 )
 from pipeline_mcp.mcp.protocol import ToolError, Tool
 
@@ -89,11 +89,11 @@ def lanzar(
 
 
 def herramienta_planificar(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     peticion = str(argumentos.get("peticion", "")).strip()
     if not peticion:
         raise ToolError("La petición está vacía.")
-    orquestrador = resolver_orquestrador(argumentos)
+    orquestrador = resolve_orchestrator(argumentos)
     proceso = lanzar(
         execution.run_command(orquestrador, repo, peticion),
         repo,
@@ -110,13 +110,13 @@ def herramienta_planificar(argumentos: dict) -> dict:
 
 
 def herramienta_ejecutar(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     run_id = _run_id(argumentos)
     if not (Path(repo) / ".pipeline" / run_id / "state.json").exists():
         raise ToolError(
             f"No existe la ejecución {run_id} en este repositorio."
         )
-    orquestrador = resolver_orquestrador(argumentos)
+    orquestrador = resolve_orchestrator(argumentos)
     proceso = lanzar(
         execution.execute_command(orquestrador, repo, run_id),
         repo,
@@ -166,8 +166,8 @@ def herramienta_estado_proceso(argumentos: dict) -> dict:
 
 
 def herramienta_diagnostico(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
-    orquestrador = resolver_orquestrador(argumentos)
+    repo = repo_path(argumentos)
+    orquestrador = resolve_orchestrator(argumentos)
     codigo, texto = run_doctor(orquestrador, repo)
     if codigo is None:
         raise ToolError(texto)
@@ -179,7 +179,7 @@ def herramienta_diagnostico(argumentos: dict) -> dict:
 
 
 def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     return {
         "ejecuciones": [
             {
@@ -198,7 +198,7 @@ def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
 
 
 def herramienta_leer_plan(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     run_id = _run_id(argumentos)
     texto = execution.read_run_file(repo, run_id, "issues.md")
     if texto is None:
@@ -209,7 +209,7 @@ def herramienta_leer_plan(argumentos: dict) -> dict:
 
 
 def herramienta_leer_informe(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     run_id = _run_id(argumentos)
     texto = execution.read_run_file(repo, run_id, "report.md")
     if texto is None:
@@ -254,10 +254,10 @@ HERRAMIENTAS = [
             "Comprueba que el repositorio y el orquestrador estén listos para "
             "trabajar. Devuelve el código de salida y la salida del diagnóstico."
         ),
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
-                "orquestrador": PROPIEDAD_ORQUESTRADOR,
+                "repo": REPO_PROPERTY,
+                "orchestrator": ORCHESTRATOR_PROPERTY,
             },
             ["repo"],
         ),
@@ -272,11 +272,11 @@ HERRAMIENTAS = [
             "para obtener el run_id y después enseñar el plan con leer_plan antes "
             "de ejecutar."
         ),
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "peticion": _PROPIEDAD_PETICION,
-                "orquestrador": PROPIEDAD_ORQUESTRADOR,
+                "orchestrator": ORCHESTRATOR_PROPERTY,
             },
             ["repo", "peticion"],
         ),
@@ -289,11 +289,11 @@ HERRAMIENTAS = [
             "debe llamarse cuando la persona ha aprobado el plan; devuelve un id "
             "de proceso que hay que consultar con estado_proceso."
         ),
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "run_id": _PROPIEDAD_RUN_ID,
-                "orquestrador": PROPIEDAD_ORQUESTRADOR,
+                "orchestrator": ORCHESTRATOR_PROPERTY,
             },
             ["repo", "run_id"],
         ),
@@ -306,7 +306,7 @@ HERRAMIENTAS = [
             "si ha terminado, su código de salida, el run_id detectado y las "
             "últimas líneas de su registro."
         ),
-        esquema(
+        schema(
             {
                 "proceso": _PROPIEDAD_PROCESO,
                 "lineas": _PROPIEDAD_LINEAS,
@@ -321,7 +321,7 @@ HERRAMIENTAS = [
             "Lista las ejecuciones existentes en el repositorio, con su run_id, "
             "petición, rama, progreso y resumen."
         ),
-        esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        schema({"repo": REPO_PROPERTY}, ["repo"]),
         herramienta_listar_ejecuciones,
     ),
     _crear_herramienta(
@@ -330,9 +330,9 @@ HERRAMIENTAS = [
             "Devuelve el contenido del plan (issues.md) de una ejecución ya "
             "planificada."
         ),
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "run_id": _PROPIEDAD_RUN_ID,
             },
             ["repo", "run_id"],
@@ -344,9 +344,9 @@ HERRAMIENTAS = [
         (
             "Devuelve el informe (report.md) de una ejecución ya terminada."
         ),
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "run_id": _PROPIEDAD_RUN_ID,
             },
             ["repo", "run_id"],

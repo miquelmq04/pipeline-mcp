@@ -4,27 +4,27 @@ import unittest
 from pathlib import Path
 
 from pipeline_mcp.mcp.common import (
-    PROPIEDAD_REPO,
-    VARIABLE_ORQUESTRADOR,
-    esquema,
-    resolver_orquestrador,
-    ruta_repo,
+    ORCHESTRATOR_VARIABLE,
+    REPO_PROPERTY,
+    repo_path,
+    resolve_orchestrator,
+    schema,
 )
 from pipeline_mcp.mcp.protocol import ToolError
 
 
-class TestComun(unittest.TestCase):
-    def test_ruta_repo(self):
+class TestCommon(unittest.TestCase):
+    def test_repo_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ToolError):
-                ruta_repo({})
+                repo_path({})
             with self.assertRaises(ToolError):
-                ruta_repo({"repo": ""})
+                repo_path({"repo": ""})
             with self.assertRaises(ToolError):
-                ruta_repo({"repo": str(Path(tmp) / "no-existe")})
-            self.assertEqual(ruta_repo({"repo": tmp}), str(Path(tmp).resolve()))
+                repo_path({"repo": str(Path(tmp) / "does-not-exist")})
+            self.assertEqual(repo_path({"repo": tmp}), str(Path(tmp).resolve()))
 
-    def test_resolver_orquestrador(self):
+    def test_resolve_orchestrator(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             a = base / "a.py"
@@ -33,56 +33,56 @@ class TestComun(unittest.TestCase):
             b.write_text("", encoding="utf-8")
             c = base / "c.py"
             c.write_text("", encoding="utf-8")
-            ajustes = base / "ajustes.json"
-            ajustes.write_text(
-                json.dumps({"ruta_orquestador": str(c)}), encoding="utf-8"
+            settings = base / "settings.json"
+            settings.write_text(
+                json.dumps({"orchestrator_path": str(c)}), encoding="utf-8"
             )
 
-            # El argumento tiene prioridad sobre el entorno.
+            # The argument takes priority over the environment.
             self.assertEqual(
-                resolver_orquestrador(
-                    {"orquestrador": str(a)},
-                    entorno={VARIABLE_ORQUESTRADOR: str(b)},
-                    ruta_ajustes=ajustes,
+                resolve_orchestrator(
+                    {"orchestrator": str(a)},
+                    env={ORCHESTRATOR_VARIABLE: str(b)},
+                    settings_path=settings,
                 ),
                 str(a.resolve()),
             )
-            # El entorno tiene prioridad sobre los ajustes.
+            # The environment takes priority over the settings.
             self.assertEqual(
-                resolver_orquestrador(
+                resolve_orchestrator(
                     {},
-                    entorno={VARIABLE_ORQUESTRADOR: str(b)},
-                    ruta_ajustes=ajustes,
+                    env={ORCHESTRATOR_VARIABLE: str(b)},
+                    settings_path=settings,
                 ),
                 str(b.resolve()),
             )
-            # Sin argumento ni entorno se usan los ajustes.
+            # Without argument or environment, the settings are used.
             self.assertEqual(
-                resolver_orquestrador({}, entorno={}, ruta_ajustes=ajustes),
+                resolve_orchestrator({}, env={}, settings_path=settings),
                 str(c.resolve()),
             )
-            # Sin nada se lanza ToolError mencionando la variable.
+            # Without anything, ToolError is raised mentioning the variable.
             with self.assertRaises(ToolError) as ctx:
-                resolver_orquestrador(
+                resolve_orchestrator(
                     {},
-                    entorno={},
-                    ruta_ajustes=str(base / "inexistente.json"),
+                    env={},
+                    settings_path=str(base / "missing.json"),
                 )
-            self.assertIn("PIPELINE_ORQUESTRADOR", str(ctx.exception))
-            # Una ruta inexistente se rechaza.
+            self.assertIn("PIPELINE_ORCHESTRATOR", str(ctx.exception))
+            # A non-existent path is rejected.
             with self.assertRaises(ToolError) as ctx:
-                resolver_orquestrador(
-                    {"orquestrador": str(base / "no-existe.py")},
-                    entorno={},
-                    ruta_ajustes=ajustes,
+                resolve_orchestrator(
+                    {"orchestrator": str(base / "does-not-exist.py")},
+                    env={},
+                    settings_path=settings,
                 )
-            self.assertIn("No se encuentra", str(ctx.exception))
+            self.assertIn("not found", str(ctx.exception))
 
-    def test_esquema(self):
-        resultado = esquema({"repo": PROPIEDAD_REPO}, ["repo"])
-        self.assertEqual(resultado["type"], "object")
-        self.assertEqual(resultado["required"], ["repo"])
-        self.assertEqual(resultado["properties"], {"repo": PROPIEDAD_REPO})
+    def test_schema(self):
+        result = schema({"repo": REPO_PROPERTY}, ["repo"])
+        self.assertEqual(result["type"], "object")
+        self.assertEqual(result["required"], ["repo"])
+        self.assertEqual(result["properties"], {"repo": REPO_PROPERTY})
 
 
 if __name__ == "__main__":

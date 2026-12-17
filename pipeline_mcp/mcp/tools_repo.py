@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from pipeline_mcp.core import config, models, requirements
-from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.common import REPO_PROPERTY, repo_path, schema
 from pipeline_mcp.mcp.protocol import ToolError, Tool
 
 
@@ -23,7 +23,7 @@ def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
 
 
 def herramienta_crear_commit_inicial(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     comprobacion_git = requirements.check_git_repo(repo)
     if not comprobacion_git.ok:
         raise ToolError(comprobacion_git.detail)
@@ -67,13 +67,13 @@ def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
 
 
 def herramienta_detectar_tests(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     orden = config.detect_test_command(repo)
     return {"test_command": orden, "encontrado": bool(orden)}
 
 
 def herramienta_escribir_configuracion(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     planner = argumentos["planner"]
     executor = argumentos["executor"]
     if not isinstance(planner, dict) or not isinstance(executor, dict):
@@ -122,33 +122,33 @@ HERRAMIENTAS: list[Tool] = [
     Tool(
         "comprobar_requisitos",
         "Comprueba los requisitos del repositorio (que la carpeta exista, que sea un repositorio git y que tenga commit inicial). Úsala antes de configurar el pipeline o cuando necesites saber qué falta. Devuelve todo_correcto, la raíz del repositorio si todo está correcto y la lista de comprobaciones con nombre, ok y detalle.",
-        esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        schema({"repo": REPO_PROPERTY}, ["repo"]),
         herramienta_comprobar_requisitos,
     ),
     Tool(
         "crear_commit_inicial",
         "Crea el commit inicial en un repositorio git que todavía no tiene commits. Úsala cuando comprobar_requisitos indique que falta el primer commit; si el repositorio ya tiene commits no hace nada. Devuelve creado (true si se ha creado el commit) y un mensaje.",
-        esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        schema({"repo": REPO_PROPERTY}, ["repo"]),
         herramienta_crear_commit_inicial,
     ),
     Tool(
         "comprobar_sesion_claude",
         "Comprueba si la CLI de Claude está instalada y si hay una sesión iniciada. Úsala para saber si un provider claude_cli puede funcionar con suscripción. Devuelve instalado, sesion_iniciada y metodo (por ejemplo claude.ai), sin datos personales.",
-        esquema({}),
+        schema({}),
         herramienta_comprobar_sesion_claude,
     ),
     Tool(
         "detectar_tests",
         "Detecta el comando de tests del repositorio (pytest, npm test, etc.). Úsala para elegir test_command antes de escribir la configuración. Devuelve test_command (cadena vacía si no se detecta) y encontrado.",
-        esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        schema({"repo": REPO_PROPERTY}, ["repo"]),
         herramienta_detectar_tests,
     ),
     Tool(
         "escribir_configuracion",
         "Crea pipeline.json con la configuración del pipeline y crea CLAUDE.md solo si no existe. No sobrescribe pipeline.json salvo que se pase sobrescribir: true. Para Anthropic por API se usa key_env PIPELINE_ANTHROPIC_KEY. Úsala cuando ya tengas un planner y un executor válidos. Devuelve los archivos escritos, las variables de clave necesarias (variables_necesarias) y si se usa suscripción (usa_suscripcion).",
-        esquema(
+        schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "test_command": {
                     "type": "string",
                     "description": "Comando para ejecutar los tests del proyecto (por ejemplo pytest). Si se omite, se deja vacío.",

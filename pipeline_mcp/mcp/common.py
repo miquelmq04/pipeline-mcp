@@ -4,66 +4,66 @@ from pathlib import Path
 from pipeline_mcp.core.diagnostics import load_settings
 from pipeline_mcp.mcp.protocol import ToolError
 
-VARIABLE_ORQUESTRADOR = "PIPELINE_ORQUESTRADOR"
-CLAVE_AJUSTES_ORQUESTRADOR = "ruta_orquestador"
+ORCHESTRATOR_VARIABLE = "PIPELINE_ORCHESTRATOR"
+ORCHESTRATOR_SETTINGS_KEY = "orchestrator_path"
 
-PROPIEDAD_REPO = {
+REPO_PROPERTY = {
     "type": "string",
-    "description": "Ruta absoluta de la carpeta del repositorio.",
+    "description": "Absolute path of the repository folder.",
 }
-PROPIEDAD_ORQUESTRADOR = {
+ORCHESTRATOR_PROPERTY = {
     "type": "string",
     "description": (
-        "Ruta de orquestrador.py. Opcional: si no se da, se usa la variable "
-        "PIPELINE_ORQUESTRADOR o ~/.pipeline-wizard.json."
+        "Path of orquestrador.py. Optional: if omitted, the PIPELINE_ORCHESTRATOR "
+        "variable or ~/.pipeline-mcp.json is used."
     ),
 }
 
 
-def esquema(propiedades: dict, requeridos: list[str] | None = None) -> dict:
+def schema(properties: dict, required: list[str] | None = None) -> dict:
     return {
         "type": "object",
-        "properties": dict(propiedades),
-        "required": list(requeridos or []),
+        "properties": dict(properties),
+        "required": list(required or []),
     }
 
 
-def ruta_repo(argumentos: dict) -> str:
-    repo = argumentos.get("repo")
+def repo_path(arguments: dict) -> str:
+    repo = arguments.get("repo")
     if not isinstance(repo, str) or not repo.strip():
-        raise ToolError("Falta el argumento «repo» (ruta del repositorio).")
-    p = Path(repo.strip()).expanduser()
-    if not p.is_dir():
-        raise ToolError(f"La carpeta no existe: {repo}")
-    return str(p.resolve())
+        raise ToolError('Missing argument "repo" (repository path).')
+    path = Path(repo.strip()).expanduser()
+    if not path.is_dir():
+        raise ToolError(f"Folder does not exist: {repo}")
+    return str(path.resolve())
 
 
-def _candidato(valor) -> str | None:
-    if isinstance(valor, str):
-        valor = valor.strip()
-        if valor:
-            return valor
+def _candidate(value) -> str | None:
+    if isinstance(value, str):
+        value = value.strip()
+        if value:
+            return value
     return None
 
 
-def resolver_orquestrador(
-    argumentos: dict, entorno=None, ruta_ajustes=None
+def resolve_orchestrator(
+    arguments: dict, env=None, settings_path=None
 ) -> str:
-    if entorno is None:
-        entorno = os.environ
-    candidato = _candidato(argumentos.get("orquestrador")) or _candidato(
-        entorno.get(VARIABLE_ORQUESTRADOR)
+    if env is None:
+        env = os.environ
+    candidate = _candidate(arguments.get("orchestrator")) or _candidate(
+        env.get(ORCHESTRATOR_VARIABLE)
     )
-    if not candidato:
-        ajustes = load_settings(ruta_ajustes) or {}
-        candidato = _candidato(ajustes.get(CLAVE_AJUSTES_ORQUESTRADOR))
-    if not candidato:
+    if not candidate:
+        settings = load_settings(settings_path) or {}
+        candidate = _candidate(settings.get(ORCHESTRATOR_SETTINGS_KEY))
+    if not candidate:
         raise ToolError(
-            "No se sabe dónde está orquestrador.py: pásalo en el argumento "
-            "«orquestrador», define la variable PIPELINE_ORQUESTRADOR o guarda "
-            "«ruta_orquestador» en ~/.pipeline-wizard.json."
+            'Cannot find orquestrador.py: pass it in the "orchestrator" argument, '
+            "set the PIPELINE_ORCHESTRATOR variable or save "
+            '"orchestrator_path" in ~/.pipeline-mcp.json.'
         )
-    ruta = Path(candidato).expanduser()
-    if not ruta.is_file():
-        raise ToolError(f"No se encuentra orquestrador.py en: {candidato}")
-    return str(ruta.resolve())
+    path = Path(candidate).expanduser()
+    if not path.is_file():
+        raise ToolError(f"orquestrador.py not found at: {candidate}")
+    return str(path.resolve())

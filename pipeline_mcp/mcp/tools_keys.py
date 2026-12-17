@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from pipeline_mcp.core import environment, models
-from pipeline_mcp.mcp.common import PROPIEDAD_REPO, esquema, ruta_repo
+from pipeline_mcp.mcp.common import REPO_PROPERTY, repo_path, schema
 from pipeline_mcp.mcp.key_dialog import CANCELADA, GUARDADA, validar_variable
 from pipeline_mcp.mcp.protocol import ToolError, Tool
 
@@ -24,7 +24,7 @@ def _configs_del_pipeline(repo: str) -> tuple[dict, dict] | None:
 
 
 def herramienta_estado_claves(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     variables = argumentos.get("variables")
     configs = _configs_del_pipeline(repo)
     if (
@@ -56,7 +56,7 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
 
 
 def herramienta_preparar_env(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     anadido = environment.add_env_to_gitignore(repo)
     return {"anadido": anadido, "env_ignorado": environment.env_ignored(repo)}
 
@@ -83,7 +83,7 @@ def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:
 
 
 def herramienta_pedir_clave(argumentos: dict) -> dict:
-    repo = ruta_repo(argumentos)
+    repo = repo_path(argumentos)
     variable = str(argumentos["variable"]).strip()
     error = validar_variable(variable)
     if error:
@@ -121,9 +121,9 @@ HERRAMIENTAS = [
             "definidas, sin mostrar nunca sus valores. Si se omite «variables», las deduce de "
             "pipeline.json."
         ),
-        input_schema=esquema(
+        input_schema=schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "variables": {
                     "type": "array",
                     "items": {"type": "string"},
@@ -140,7 +140,7 @@ HERRAMIENTAS = [
             "Añade .env a .gitignore del repositorio para que las claves no se suban al control "
             "de versiones. Devuelve si se ha añadido la entrada y si .env queda ignorado."
         ),
-        input_schema=esquema({"repo": PROPIEDAD_REPO}, ["repo"]),
+        input_schema=schema({"repo": REPO_PROPERTY}, ["repo"]),
         handler=herramienta_preparar_env,
     ),
     Tool(
@@ -150,9 +150,9 @@ HERRAMIENTAS = [
             "variable de entorno. El agente nunca ve la clave y nunca debe pedírsela por el chat: "
             "usa esta herramienta. Devuelve un estado: guardada, cancelada o error."
         ),
-        input_schema=esquema(
+        input_schema=schema(
             {
-                "repo": PROPIEDAD_REPO,
+                "repo": REPO_PROPERTY,
                 "variable": {
                     "type": "string",
                     "description": "Nombre de la variable de entorno que se quiere guardar.",

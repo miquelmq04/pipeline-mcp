@@ -17,7 +17,7 @@ class TestReadme(unittest.TestCase):
 
     def test_contiene_orden_y_variable(self):
         self.assertIn("pipeline-mcp", self.texto)
-        self.assertIn("PIPELINE_ORQUESTRADOR", self.texto)
+        self.assertIn("PIPELINE_ORCHESTRATOR", self.texto)
 
     def test_anthropic_api_key_solo_para_desaconsejar(self):
         lineas = [l for l in self.texto.splitlines() if "ANTHROPIC_API_KEY" in l]

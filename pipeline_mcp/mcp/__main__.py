@@ -3,7 +3,7 @@ import os
 import sys
 
 from pipeline_mcp import __version__
-from pipeline_mcp.mcp.common import VARIABLE_ORQUESTRADOR
+from pipeline_mcp.mcp.common import ORCHESTRATOR_VARIABLE
 from pipeline_mcp.mcp.tools import todas
 from pipeline_mcp.mcp.protocol import serve
 
@@ -16,11 +16,11 @@ DESCRIPCION = (
 
 EPILOGO = (
     "La ruta de orquestrador.py se toma de la opción --orquestrador, de la "
-    "variable de entorno PIPELINE_ORQUESTRADOR o de «ruta_orquestador» en "
-    "~/.pipeline-wizard.json.\n\n"
+    "variable de entorno PIPELINE_ORCHESTRATOR o de «orchestrator_path» en "
+    "~/.pipeline-mcp.json.\n\n"
     "Ejemplo de registro:\n"
     "  claude mcp add pipeline -s user "
-    "-e PIPELINE_ORQUESTRADOR=/ruta/a/orquestrador.py -- pipeline-mcp"
+    "-e PIPELINE_ORCHESTRATOR=/ruta/a/orquestrador.py -- pipeline-mcp"
 )
 
 
@@ -40,7 +40,7 @@ def crear_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--orquestrador",
         metavar="RUTA",
-        help="Ruta de orquestrador.py; fija PIPELINE_ORQUESTRADOR para este servidor.",
+        help="Ruta de orquestrador.py; fija PIPELINE_ORCHESTRATOR para este servidor.",
     )
     return parser
 
@@ -53,7 +53,7 @@ def _reconfigurar(flujo, **opciones) -> None:
 def main(argv: list[str] | None = None) -> None:
     argumentos = crear_parser().parse_args(argv)
     if argumentos.orquestrador:
-        os.environ[VARIABLE_ORQUESTRADOR] = argumentos.orquestrador
+        os.environ[ORCHESTRATOR_VARIABLE] = argumentos.orquestrador
     _reconfigurar(sys.stdin, encoding="utf-8")
     _reconfigurar(sys.stdout, encoding="utf-8", newline="\n")
     _reconfigurar(sys.stderr, encoding="utf-8", errors="replace")

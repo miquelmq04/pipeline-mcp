@@ -29,7 +29,7 @@ class TestHerramientasProcesos(unittest.TestCase):
             {
                 "repo": tmp,
                 "peticion": "haz algo",
-                "orquestrador": FALSO,
+                "orchestrator": FALSO,
             }
         )
         estado = self._esperar(lanzado["proceso"])
@@ -67,7 +67,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                 {
                     "repo": tmp,
                     "run_id": "20261231-120000",
-                    "orquestrador": FALSO,
+                    "orchestrator": FALSO,
                 }
             )
             estado = self._esperar(lanzado["proceso"])
@@ -97,7 +97,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                     {
                         "repo": tmp,
                         "run_id": "20260101-000000",
-                        "orquestrador": FALSO,
+                        "orchestrator": FALSO,
                     }
                 )
             with self.assertRaises(ToolError):
@@ -105,7 +105,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                     {
                         "repo": tmp,
                         "run_id": "../x",
-                        "orquestrador": FALSO,
+                        "orchestrator": FALSO,
                     }
                 )
 
@@ -117,7 +117,7 @@ class TestHerramientasProcesos(unittest.TestCase):
 
     def test_planificar_usa_variable_de_entorno(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {"PIPELINE_ORQUESTRADOR": FALSO}):
+            with patch.dict(os.environ, {"PIPELINE_ORCHESTRATOR": FALSO}):
                 lanzado = hp.herramienta_planificar(
                     {"repo": tmp, "peticion": "haz algo"}
                 )
@@ -132,7 +132,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                 return_value=(0, "todo ok"),
             ):
                 resultado = hp.herramienta_diagnostico(
-                    {"repo": tmp, "orquestrador": FALSO}
+                    {"repo": tmp, "orchestrator": FALSO}
                 )
                 self.assertEqual(
                     resultado,
@@ -152,7 +152,7 @@ class TestHerramientasProcesos(unittest.TestCase):
             ):
                 with self.assertRaises(ToolError):
                     hp.herramienta_diagnostico(
-                        {"repo": tmp, "orquestrador": FALSO}
+                        {"repo": tmp, "orchestrator": FALSO}
                     )
 
     def test_planificar_no_anade_yes_ni_pr(self):
@@ -164,7 +164,7 @@ class TestHerramientasProcesos(unittest.TestCase):
                     {
                         "repo": tmp,
                         "peticion": "haz algo",
-                        "orquestrador": FALSO,
+                        "orchestrator": FALSO,
                     }
                 )
                 self.assertTrue(popen.called)

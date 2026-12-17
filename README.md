@@ -51,7 +51,7 @@ No hace falta clonar el repositorio ni usar `PYTHONPATH`.
 Claude Code:
 
 ```bash
-claude mcp add pipeline -s user -e PIPELINE_ORQUESTRADOR=/ruta/a/orquestrador.py -- pipeline-mcp
+claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=/ruta/a/orquestrador.py -- pipeline-mcp
 ```
 
 Codex, en `~/.codex/config.toml`:
@@ -59,16 +59,16 @@ Codex, en `~/.codex/config.toml`:
 ```toml
 [mcp_servers.pipeline]
 command = "pipeline-mcp"
-env = { PIPELINE_ORQUESTRADOR = "/ruta/a/orquestrador.py" }
+env = { PIPELINE_ORCHESTRATOR = "/ruta/a/orquestrador.py" }
 ```
 
 Cursor, en `~/.cursor/mcp.json`:
 
 ```json
-{"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORQUESTRADOR": "/ruta/a/orquestrador.py"}}}}
+{"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORCHESTRATOR": "/ruta/a/orquestrador.py"}}}}
 ```
 
-En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquestrador /ruta/a/orquestrador.py` o «ruta_orquestador» en `~/.pipeline-wizard.json`.
+En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquestrador /ruta/a/orquestrador.py` o «orchestrator_path» en `~/.pipeline-mcp.json`.
 
 ## Herramientas
 

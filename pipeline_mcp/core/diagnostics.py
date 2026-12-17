@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SETTINGS_PATH = Path.home() / ".pipeline-wizard.json"
+SETTINGS_PATH = Path.home() / ".pipeline-mcp.json"
 
 
 def load_settings(path: Path | None = None) -> dict:
