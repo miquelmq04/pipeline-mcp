@@ -77,7 +77,7 @@ class TestAsistente(unittest.TestCase):
         nombres = [c.__name__ for c in wizard.app.PASOS]
         self.assertEqual(
             nombres,
-            ["PasoRepositorio", "PasoModelos", "PasoTests", "PasoArchivos", "PasoClaves", "PasoDiagnostico"],
+            ["PasoRepositorio", "PasoModelos", "PasoTests", "PasoArchivos", "PasoClaves", "PasoDiagnostico", "PasoEjecutar"],
         )
         self.assertNotIn(PasoEnConstruccion, wizard.app.PASOS)
 

@@ -7,6 +7,7 @@ from wizard.pasos.base import Paso
 from wizard.pasos.paso_archivos import PasoArchivos
 from wizard.pasos.paso_claves import PasoClaves
 from wizard.pasos.paso_diagnostico import PasoDiagnostico
+from wizard.pasos.paso_ejecutar import PasoEjecutar
 from wizard.pasos.paso_modelos import PasoModelos
 from wizard.pasos.paso_repositorio import PasoRepositorio
 from wizard.pasos.paso_tests import PasoTests
@@ -18,6 +19,7 @@ PASOS: list[type[Paso]] = [
     PasoArchivos,
     PasoClaves,
     PasoDiagnostico,
+    PasoEjecutar,
 ]
 
 
@@ -25,7 +27,7 @@ class Asistente(tk.Tk):
     def __init__(self, pasos: list[type[Paso]] | None = None) -> None:
         super().__init__()
         self.title("Asistente del pipeline")
-        self.geometry("800x680")
+        self.geometry("820x720")
         self.minsize(720, 600)
         clases = pasos if pasos is not None else PASOS
         self.estado = EstadoAsistente()

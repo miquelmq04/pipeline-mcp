@@ -16,6 +16,10 @@ class PasoDiagnostico(Paso):
         fila = ttk.Frame(self)
         fila.pack(fill="x", pady=(2, 8))
         self.var_ruta_orquestador = tk.StringVar(master=self, value=ruta_inicial)
+        self.estado.ruta_orquestador = ruta_inicial
+        self.var_ruta_orquestador.trace_add(
+            "write", lambda *_: setattr(self.estado, "ruta_orquestador", self.var_ruta_orquestador.get().strip())
+        )
         ttk.Entry(fila, textvariable=self.var_ruta_orquestador).pack(side="left", fill="x", expand=True)
         ttk.Button(fila, text="Examinar…", command=self.examinar).pack(side="left", padx=(8, 0))
 
