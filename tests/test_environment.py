@@ -154,31 +154,31 @@ class SaveKeysToEnvTests(unittest.TestCase):
             self.assertFalse((Path(tmp) / ".env").exists())
 
 
-class DiagnosticoTests(unittest.TestCase):
-    def test_ajustes_ida_y_vuelta(self):
+class DiagnosticsTests(unittest.TestCase):
+    def test_settings_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ruta = Path(tmp) / "ajustes.json"
-            self.assertEqual(load_settings(ruta), {})
-            save_settings({"ruta_orquestador": "C:/o.py"}, ruta)
-            self.assertEqual(load_settings(ruta), {"ruta_orquestador": "C:/o.py"})
-            ruta.write_text("{roto", encoding="utf-8")
-            self.assertEqual(load_settings(ruta), {})
+            path = Path(tmp) / "settings.json"
+            self.assertEqual(load_settings(path), {})
+            save_settings({"orchestrator_path": "C:/o.py"}, path)
+            self.assertEqual(load_settings(path), {"orchestrator_path": "C:/o.py"})
+            path.write_text("{broken", encoding="utf-8")
+            self.assertEqual(load_settings(path), {})
 
     def test_doctor_command(self):
         self.assertEqual(doctor_command("o.py", "R", python="py"), ["py", "o.py", "doctor", "--repo", "R"])
 
-    def test_orquestador_inexistente(self):
-        codigo, texto = run_doctor("C:/no/existe/orquestrador.py", "R")
-        self.assertIsNone(codigo)
-        self.assertIn("not found at", texto)
+    def test_nonexistent_orchestrator(self):
+        code, text = run_doctor("C:/does/not/exist/orquestrador.py", "R")
+        self.assertIsNone(code)
+        self.assertIn("not found at", text)
 
     @patch("pipeline_mcp.core.diagnostics.subprocess.run")
     def test_run_doctor(self, run):
-        run.return_value = _cp(0, "todo ok", "")
+        run.return_value = _cp(0, "everything ok", "")
         with tempfile.TemporaryDirectory() as tmp:
-            orq = Path(tmp) / "orquestrador.py"
-            orq.write_text("", encoding="utf-8")
-            self.assertEqual(run_doctor(str(orq), tmp), (0, "todo ok"))
+            orchestrator = Path(tmp) / "orquestrador.py"
+            orchestrator.write_text("", encoding="utf-8")
+            self.assertEqual(run_doctor(str(orchestrator), tmp), (0, "everything ok"))
         args, kwargs = run.call_args
         self.assertEqual(args[0][0], sys.executable)
         self.assertEqual(args[0][2:], ["doctor", "--repo", tmp])

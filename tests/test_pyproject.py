@@ -4,48 +4,48 @@ import sys
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
-@unittest.skipUnless(sys.version_info >= (3, 11), "tomllib requiere Python 3.11")
+@unittest.skipUnless(sys.version_info >= (3, 11), "tomllib requires Python 3.11")
 class TestPyproject(unittest.TestCase):
     def setUp(self):
         import tomllib
 
-        with open(RAIZ / "pyproject.toml", "rb") as f:
-            self.datos = tomllib.load(f)
+        with open(ROOT / "pyproject.toml", "rb") as f:
+            self.data = tomllib.load(f)
 
-    def test_nombre(self):
-        self.assertEqual(self.datos["project"]["name"], "pipeline-mcp")
+    def test_name(self):
+        self.assertEqual(self.data["project"]["name"], "pipeline-mcp")
 
-    def test_version_coincide(self):
+    def test_version_matches(self):
         import pipeline_mcp
 
-        self.assertEqual(self.datos["project"]["version"], pipeline_mcp.__version__)
+        self.assertEqual(self.data["project"]["version"], pipeline_mcp.__version__)
 
-    def test_sin_dependencias(self):
-        self.assertEqual(self.datos["project"]["dependencies"], [])
-        self.assertNotIn("license", self.datos["project"])
+    def test_no_dependencies(self):
+        self.assertEqual(self.data["project"]["dependencies"], [])
+        self.assertNotIn("license", self.data["project"])
 
-    def test_script_apunta_a_callable(self):
-        destino = self.datos["project"]["scripts"]["pipeline-mcp"]
-        modulo, funcion = destino.split(":")
-        obj = getattr(importlib.import_module(modulo), funcion)
+    def test_script_points_to_callable(self):
+        target = self.data["project"]["scripts"]["pipeline-mcp"]
+        module, function = target.split(":")
+        obj = getattr(importlib.import_module(module), function)
         self.assertTrue(callable(obj))
 
-    def test_tests_no_incluido(self):
-        patrones = self.datos["tool"]["setuptools"]["packages"]["find"]["include"]
-        for objetivo in ("tests", "tests.test_main"):
-            for patron in patrones:
-                self.assertFalse(fnmatch.fnmatch(objetivo, patron))
-        for objetivo in ("pipeline_mcp", "pipeline_mcp.mcp"):
+    def test_tests_not_included(self):
+        patterns = self.data["tool"]["setuptools"]["packages"]["find"]["include"]
+        for name in ("tests", "tests.test_main"):
+            for pattern in patterns:
+                self.assertFalse(fnmatch.fnmatch(name, pattern))
+        for name in ("pipeline_mcp", "pipeline_mcp.mcp"):
             self.assertTrue(
-                any(fnmatch.fnmatch(objetivo, patron) for patron in patrones)
+                any(fnmatch.fnmatch(name, pattern) for pattern in patterns)
             )
 
 
 class TestGitignore(unittest.TestCase):
-    def test_lineas(self):
-        lineas = (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()
-        for esperada in ("build/", "dist/", "*.egg-info/", ".env", "__pycache__/"):
-            self.assertIn(esperada, lineas)
+    def test_lines(self):
+        lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for expected in ("build/", "dist/", "*.egg-info/", ".env", "__pycache__/"):
+            self.assertIn(expected, lines)
