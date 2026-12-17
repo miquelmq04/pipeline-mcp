@@ -1,17 +1,32 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pipeline-mcp"
 version = "0.1.0"
-description = "Servidor MCP para configurar y ejecutar el pipeline directora + ejecutora desde tu agente."
+description = "MCP server that lets your coding agent set up and run the planner + executor pipeline in any repository."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "miquelmq04"}]
+keywords = ["mcp", "model-context-protocol", "claude", "agent", "pipeline", "llm"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Topic :: Software Development",
+]
 
 [project.scripts]
 pipeline-mcp = "pipeline_mcp.mcp.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/miquelmq04/pipeline-mcp"
+Repository = "https://github.com/miquelmq04/pipeline-mcp"
+Issues = "https://github.com/miquelmq04/pipeline-mcp/issues"
 
 [tool.setuptools.packages.find]
 include = ["pipeline_mcp*"]

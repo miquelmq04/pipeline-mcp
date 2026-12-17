@@ -25,7 +25,29 @@ class TestPyproject(unittest.TestCase):
 
     def test_no_dependencies(self):
         self.assertEqual(self.data["project"]["dependencies"], [])
-        self.assertNotIn("license", self.data["project"])
+        self.assertEqual(self.data["project"]["license"], "MIT")
+        self.assertEqual(self.data["project"]["license-files"], ["LICENSE"])
+
+    def test_urls(self):
+        base = "https://github.com/miquelmq04/pipeline-mcp"
+        for key in ("Homepage", "Repository", "Issues"):
+            self.assertTrue(self.data["project"]["urls"][key].startswith(base))
+
+    def test_description_in_english(self):
+        self.assertEqual(
+            self.data["project"]["description"],
+            "MCP server that lets your coding agent set up and run the planner + executor pipeline in any repository.",
+        )
+
+    def test_license_file(self):
+        license_file = ROOT / "LICENSE"
+        self.assertTrue(license_file.is_file())
+        text = license_file.read_text(encoding="utf-8")
+        self.assertIn("MIT License", text)
+        self.assertIn("Copyright (c) 2026 miquelmq04", text)
+
+    def test_build_requires(self):
+        self.assertIn("setuptools>=77", self.data["build-system"]["requires"])
 
     def test_script_points_to_callable(self):
         target = self.data["project"]["scripts"]["pipeline-mcp"]
