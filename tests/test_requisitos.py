@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -9,9 +10,11 @@ from wizard.logica.requisitos import (
     Comprobacion,
     comprobar_carpeta,
     comprobar_git,
+    comprobar_primer_commit,
     comprobar_python,
     comprobar_repo_git,
     comprobar_requisitos,
+    crear_commit_inicial,
     obtener_raiz_repo,
     todo_correcto,
 )
@@ -128,9 +131,110 @@ class TestRequisitos(unittest.TestCase):
                 stdout="true\n",
                 stderr="",
             ),
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="abc123\n",
+                stderr="",
+            ),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(todo_correcto(comprobar_requisitos(tmp)))
+            resultados = comprobar_requisitos(tmp)
+            self.assertTrue(todo_correcto(resultados))
+            self.assertEqual(len(resultados), 5)
+            self.assertEqual(resultados[-1].nombre, "Primer commit")
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_requisitos_repo_mal_no_comprueba_commit(self, mock_run):
+        mock_run.side_effect = [
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="git version 2.45.0\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=128,
+                stdout="",
+                stderr="",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            resultados = comprobar_requisitos(tmp)
+            self.assertEqual(len(resultados), 4)
+            self.assertEqual(resultados[-1].nombre, "Repositorio git")
+            self.assertEqual(mock_run.call_count, 2)
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_requisitos_sin_commit_cinco(self, mock_run):
+        mock_run.side_effect = [
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="git version 2.45.0\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=0,
+                stdout="true\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                args=[],
+                returncode=1,
+                stdout="",
+                stderr="",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            resultados = comprobar_requisitos(tmp)
+            self.assertEqual(len(resultados), 5)
+            self.assertEqual(resultados[-1].nombre, "Primer commit")
+            self.assertFalse(resultados[-1].ok)
+            self.assertIn("Crear commit inicial", resultados[-1].detalle)
+            self.assertFalse(todo_correcto(resultados))
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_primer_commit_argumentos(self, mock_run):
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout="abc123\n",
+            stderr="",
+        )
+        resultado = comprobar_primer_commit("C:/r")
+        self.assertTrue(resultado.ok)
+        args, kwargs = mock_run.call_args
+        self.assertEqual(
+            args[0],
+            ["git", "-C", "C:/r", "rev-parse", "--verify", "--quiet", "HEAD"],
+        )
+        self.assertIsNot(kwargs.get("shell"), True)
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_crear_commit_inicial_error_git(self, mock_run):
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=[],
+            returncode=128,
+            stdout="",
+            stderr="Please tell me who you are\n",
+        )
+        ok, mensaje = crear_commit_inicial("C:/r")
+        self.assertFalse(ok)
+        self.assertEqual(mensaje, "Please tell me who you are")
+        args, _kwargs = mock_run.call_args
+        self.assertEqual(
+            args[0],
+            ["git", "-C", "C:/r", "commit", "--allow-empty", "-m", "Commit inicial"],
+        )
+
+    @patch("wizard.logica.requisitos.subprocess.run")
+    def test_crear_commit_inicial_sin_git(self, mock_run):
+        mock_run.side_effect = FileNotFoundError()
+        resultado = crear_commit_inicial("C:/r")
+        self.assertFalse(resultado[0])
 
     def test_todo_correcto_lista_vacia(self):
         self.assertFalse(todo_correcto([]))
@@ -166,6 +270,47 @@ class TestRequisitos(unittest.TestCase):
     def test_obtener_raiz_repo_sin_git(self, mock_run):
         mock_run.side_effect = FileNotFoundError()
         self.assertEqual(obtener_raiz_repo("C:/repo/raiz/sub"), "")
+
+
+@unittest.skipUnless(shutil.which("git"), "git no disponible")
+class TestPrimerCommitReal(unittest.TestCase):
+    def _repo(self, tmp):
+        subprocess.run(["git", "init", tmp], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", tmp, "config", "user.name", "Prueba"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", tmp, "config", "user.email", "prueba@example.com"],
+            check=True,
+            capture_output=True,
+        )
+        return tmp
+
+    def test_repo_nuevo_sin_commit(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            self._repo(tmp)
+            self.assertFalse(comprobar_primer_commit(tmp).ok)
+            resultados = comprobar_requisitos(tmp)
+            self.assertEqual(len(resultados), 5)
+            self.assertFalse(resultados[-1].ok)
+
+    def test_crear_commit_inicial_real(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            self._repo(tmp)
+            with open(os.path.join(tmp, "a.txt"), "w", encoding="utf-8") as archivo:
+                archivo.write("hola\n")
+            ok, _mensaje = crear_commit_inicial(tmp)
+            self.assertTrue(ok)
+            self.assertTrue(comprobar_primer_commit(tmp).ok)
+            salida = subprocess.run(
+                ["git", "-C", tmp, "ls-files"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(salida.stdout.strip(), "")
+            self.assertTrue(todo_correcto(comprobar_requisitos(tmp)))
 
 
 class TestEstadoAmpliado(unittest.TestCase):

@@ -70,6 +70,50 @@ def comprobar_repo_git(ruta: str) -> Comprobacion:
     )
 
 
+def comprobar_primer_commit(ruta: str) -> Comprobacion:
+    try:
+        resultado = subprocess.run(
+            ["git", "-C", ruta, "rev-parse", "--verify", "--quiet", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return Comprobacion("Primer commit", False, "No se ha podido ejecutar git.")
+    if resultado.returncode == 0:
+        return Comprobacion(
+            "Primer commit", True, "El repositorio tiene al menos un commit."
+        )
+    return Comprobacion(
+        "Primer commit",
+        False,
+        "El repositorio todavía no tiene ningún commit y el pipeline lo necesita "
+        "(HEAD) para crear sus ramas. Pulsa «Crear commit inicial».",
+    )
+
+
+def crear_commit_inicial(ruta: str) -> tuple[bool, str]:
+    try:
+        resultado = subprocess.run(
+            ["git", "-C", ruta, "commit", "--allow-empty", "-m", "Commit inicial"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        return (False, "No se ha podido ejecutar git.")
+    if resultado.returncode == 0:
+        return (True, "Commit inicial creado.")
+    error = (
+        (resultado.stderr or "").strip()
+        or (resultado.stdout or "").strip()
+        or "git commit ha fallado."
+    )
+    return (False, error)
+
+
 def obtener_raiz_repo(ruta: str) -> str:
     try:
         resultado = subprocess.run(
@@ -97,7 +141,10 @@ def comprobar_requisitos(ruta: str) -> list[Comprobacion]:
             False,
             "No se puede comprobar hasta que git y la carpeta estén bien.",
         )
-    return [py, git, carpeta, repo]
+    resultados = [py, git, carpeta, repo]
+    if repo.ok:
+        resultados.append(comprobar_primer_commit(ruta))
+    return resultados
 
 
 def todo_correcto(comprobaciones: list[Comprobacion]) -> bool:
