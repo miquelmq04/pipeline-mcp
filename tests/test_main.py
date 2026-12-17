@@ -26,6 +26,8 @@ class TestMain(unittest.TestCase):
         output = buf.getvalue()
         self.assertIn("PIPELINE_ORCHESTRATOR", output)
         self.assertIn("MCP", output)
+        self.assertIn("bundled", output)
+        self.assertIn("claude mcp add pipeline -s user -- pipeline-mcp", output)
 
     def test_orchestrator_sets_variable(self):
         with patch.dict(os.environ, {}, clear=False), patch.object(

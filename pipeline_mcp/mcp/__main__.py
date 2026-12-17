@@ -15,12 +15,16 @@ DESCRIPTION = (
 )
 
 EPILOG = (
-    "The path of orquestrador.py is taken from the --orchestrator option, the "
+    "orquestrador.py (from the pipeline-setup skill) is bundled with this "
+    "package and is used by default. The --orchestrator option, the "
     "PIPELINE_ORCHESTRATOR environment variable or \"orchestrator_path\" in "
-    "~/.pipeline-mcp.json.\n\n"
+    "~/.pipeline-mcp.json are only needed to use another copy; they are "
+    "checked in that order before the bundled copy.\n\n"
     "Registration example:\n"
-    "  claude mcp add pipeline -s user "
-    "-e PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp"
+    "  claude mcp add pipeline -s user -- pipeline-mcp\n\n"
+    "With another copy of the orchestrator:\n"
+    "  claude mcp add pipeline -s user -e "
+    "PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp"
 )
 
 
@@ -40,7 +44,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--orchestrator",
         metavar="PATH",
-        help="Path of orquestrador.py; sets PIPELINE_ORCHESTRATOR for this server.",
+        help="Path of another copy of orquestrador.py (the bundled one is used by default); sets PIPELINE_ORCHESTRATOR for this server.",
     )
     return parser
 
