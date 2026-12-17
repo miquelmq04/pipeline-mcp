@@ -36,29 +36,29 @@ def herramienta_estado_claves(argumentos: dict) -> dict:
             raise ErrorHerramienta(
                 "No hay pipeline.json en el repositorio: escribe antes la configuración o pasa «variables»."
             )
-        variables = models.variables_necesarias(*configs)
-    estados = environment.estado_variables(variables, repo)
-    aviso = environment.aviso_anthropic(models.usa_suscripcion(*configs)) if configs else ""
+        variables = models.required_variables(*configs)
+    estados = environment.variables_status(variables, repo)
+    aviso = environment.anthropic_warning(models.uses_subscription(*configs)) if configs else ""
     return {
         "variables": [
             {
-                "nombre": e.nombre,
-                "definida": e.definida,
-                "en_entorno": e.en_entorno,
-                "en_env": e.en_env,
+                "nombre": e.name,
+                "definida": e.defined,
+                "en_entorno": e.in_environment,
+                "en_env": e.in_env,
             }
             for e in estados
         ],
-        "todas_definidas": all(e.definida for e in estados),
-        "env_ignorado": environment.env_ignorado(repo),
+        "todas_definidas": all(e.defined for e in estados),
+        "env_ignorado": environment.env_ignored(repo),
         "aviso": aviso,
     }
 
 
 def herramienta_preparar_env(argumentos: dict) -> dict:
     repo = ruta_repo(argumentos)
-    anadido = environment.anadir_env_a_gitignore(repo)
-    return {"anadido": anadido, "env_ignorado": environment.env_ignorado(repo)}
+    anadido = environment.add_env_to_gitignore(repo)
+    return {"anadido": anadido, "env_ignorado": environment.env_ignored(repo)}
 
 
 def lanzar_dialogo(repo: str, variable: str) -> subprocess.CompletedProcess:

@@ -12,13 +12,13 @@ from pipeline_mcp.core.diagnostics import (
     orden_doctor,
 )
 from pipeline_mcp.core.environment import (
-    anadir_env_a_gitignore,
-    aviso_anthropic,
-    env_ignorado,
-    estado_variables,
-    guardar_claves_env,
-    instrucciones_env,
-    leer_nombres_env,
+    add_env_to_gitignore,
+    anthropic_warning,
+    env_ignored,
+    env_instructions,
+    read_env_names,
+    save_keys_to_env,
+    variables_status,
 )
 
 
@@ -26,131 +26,131 @@ def _cp(returncode=0, stdout="", stderr=""):
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr=stderr)
 
 
-class EnvIgnoradoTests(unittest.TestCase):
+class EnvIgnoredTests(unittest.TestCase):
     @patch("pipeline_mcp.core.environment.subprocess.run")
-    def test_codigos(self, run):
-        for codigo, esperado in ((0, True), (1, False), (128, None)):
-            run.return_value = _cp(codigo)
-            self.assertIs(env_ignorado("R"), esperado)
+    def test_codes(self, run):
+        for code, expected in ((0, True), (1, False), (128, None)):
+            run.return_value = _cp(code)
+            self.assertIs(env_ignored("R"), expected)
         args, kwargs = run.call_args
         self.assertEqual(args[0], ["git", "-C", "R", "check-ignore", "-q", ".env"])
         self.assertFalse(kwargs.get("shell", False))
 
     @patch("pipeline_mcp.core.environment.subprocess.run", side_effect=FileNotFoundError())
-    def test_sin_git(self, run):
-        self.assertIsNone(env_ignorado("R"))
+    def test_without_git(self, run):
+        self.assertIsNone(env_ignored("R"))
 
 
 class GitignoreTests(unittest.TestCase):
-    def test_crea_gitignore(self):
+    def test_creates_gitignore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(anadir_env_a_gitignore(tmp))
+            self.assertTrue(add_env_to_gitignore(tmp))
             self.assertEqual((Path(tmp) / ".gitignore").read_text(encoding="utf-8"), ".env\n")
 
-    def test_anade_sin_salto_final(self):
+    def test_adds_without_trailing_newline(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ruta = Path(tmp) / ".gitignore"
-            ruta.write_text("node_modules", encoding="utf-8")
-            self.assertTrue(anadir_env_a_gitignore(tmp))
-            self.assertEqual(ruta.read_text(encoding="utf-8"), "node_modules\n.env\n")
+            path = Path(tmp) / ".gitignore"
+            path.write_text("node_modules", encoding="utf-8")
+            self.assertTrue(add_env_to_gitignore(tmp))
+            self.assertEqual(path.read_text(encoding="utf-8"), "node_modules\n.env\n")
 
-    def test_ya_presente(self):
+    def test_already_present(self):
         with tempfile.TemporaryDirectory() as tmp:
-            ruta = Path(tmp) / ".gitignore"
-            ruta.write_text("a\n.env\n", encoding="utf-8")
-            self.assertFalse(anadir_env_a_gitignore(tmp))
-            self.assertEqual(ruta.read_text(encoding="utf-8"), "a\n.env\n")
+            path = Path(tmp) / ".gitignore"
+            path.write_text("a\n.env\n", encoding="utf-8")
+            self.assertFalse(add_env_to_gitignore(tmp))
+            self.assertEqual(path.read_text(encoding="utf-8"), "a\n.env\n")
 
 
 class VariablesTests(unittest.TestCase):
-    def test_leer_nombres_env(self):
+    def test_read_env_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / ".env").write_text("# c\nA=1\nexport B='2'\nC=\n", encoding="utf-8")
-            self.assertEqual(leer_nombres_env(tmp), {"A", "B"})
+            self.assertEqual(read_env_names(tmp), {"A", "B"})
 
-    def test_estado_variables_sin_valores(self):
+    def test_variables_status_without_values(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / ".env").write_text("B=otro_secreto\n", encoding="utf-8")
-            res = estado_variables(["A", "B", "Z"], tmp, entorno={"A": "secreto"})
-            self.assertEqual([(v.nombre, v.en_entorno, v.en_env) for v in res],
+            (Path(tmp) / ".env").write_text("B=other_secret\n", encoding="utf-8")
+            res = variables_status(["A", "B", "Z"], tmp, environ={"A": "secret"})
+            self.assertEqual([(v.name, v.in_environment, v.in_env) for v in res],
                              [("A", True, False), ("B", False, True), ("Z", False, False)])
-            self.assertEqual([v.definida for v in res], [True, True, False])
-            self.assertNotIn("secreto", repr(res))
+            self.assertEqual([v.defined for v in res], [True, True, False])
+            self.assertNotIn("secret", repr(res))
 
-    def test_aviso_anthropic(self):
-        self.assertTrue(aviso_anthropic(True, {"ANTHROPIC_API_KEY": "x"}))
-        self.assertEqual(aviso_anthropic(False, {"ANTHROPIC_API_KEY": "x"}), "")
-        self.assertEqual(aviso_anthropic(True, {}), "")
+    def test_anthropic_warning(self):
+        self.assertTrue(anthropic_warning(True, {"ANTHROPIC_API_KEY": "x"}))
+        self.assertEqual(anthropic_warning(False, {"ANTHROPIC_API_KEY": "x"}), "")
+        self.assertEqual(anthropic_warning(True, {}), "")
 
-    def test_instrucciones(self):
-        texto = instrucciones_env(["DEEPSEEK_API_KEY"])
-        self.assertIn("DEEPSEEK_API_KEY=", texto)
-        self.assertNotIn("ANTHROPIC_API_KEY", texto)
-        self.assertIn("No hace falta", instrucciones_env([]))
+    def test_instructions(self):
+        text = env_instructions(["DEEPSEEK_API_KEY"])
+        self.assertIn("DEEPSEEK_API_KEY=", text)
+        self.assertNotIn("ANTHROPIC_API_KEY", text)
+        self.assertIn("No API key is needed", env_instructions([]))
 
 
-class GuardarClavesEnvTests(unittest.TestCase):
-    def test_crea_env(self):
+class SaveKeysToEnvTests(unittest.TestCase):
+    def test_creates_env(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("pipeline_mcp.core.environment.env_ignorado", return_value=True):
-                self.assertEqual(guardar_claves_env(tmp, {"A": "  v1  ", "B": ""}), ["A"])
+            with patch("pipeline_mcp.core.environment.env_ignored", return_value=True):
+                self.assertEqual(save_keys_to_env(tmp, {"A": "  v1  ", "B": ""}), ["A"])
             self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "A=v1\n")
 
-    def test_sustituye_y_conserva_comentarios(self):
+    def test_replaces_and_keeps_comments(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / ".env").write_text(
-                "# comentario\nexport A=viejo\nOTRA=x\n\n# fin\n", encoding="utf-8"
+                "# comment\nexport A=old\nOTHER=x\n\n# end\n", encoding="utf-8"
             )
-            with patch("pipeline_mcp.core.environment.env_ignorado", return_value=True):
+            with patch("pipeline_mcp.core.environment.env_ignored", return_value=True):
                 self.assertEqual(
-                    guardar_claves_env(tmp, {"A": "nuevo", "B": "b"}), ["A", "B"]
+                    save_keys_to_env(tmp, {"A": "new", "B": "b"}), ["A", "B"]
                 )
             self.assertEqual(
                 (Path(tmp) / ".env").read_text(encoding="utf-8"),
-                "# comentario\nA=nuevo\nOTRA=x\n\n# fin\nB=b\n",
+                "# comment\nA=new\nOTHER=x\n\n# end\nB=b\n",
             )
 
-    def test_no_ignorado(self):
-        for valor in (False, None):
+    def test_not_ignored(self):
+        for value in (False, None):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("pipeline_mcp.core.environment.env_ignorado", return_value=valor):
+                with patch("pipeline_mcp.core.environment.env_ignored", return_value=value):
                     with self.assertRaises(ValueError) as ctx:
-                        guardar_claves_env(tmp, {"A": "secreto"})
+                        save_keys_to_env(tmp, {"A": "secret"})
                 self.assertFalse((Path(tmp) / ".env").exists())
-                self.assertNotIn("secreto", str(ctx.exception))
-                with patch("pipeline_mcp.core.environment.env_ignorado", return_value=valor):
+                self.assertNotIn("secret", str(ctx.exception))
+                with patch("pipeline_mcp.core.environment.env_ignored", return_value=value):
                     (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
                     with self.assertRaises(ValueError):
-                        guardar_claves_env(tmp, {"A": "secreto"})
+                        save_keys_to_env(tmp, {"A": "secret"})
                 self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "X=1\n")
 
-    def test_salto_de_linea(self):
-        for valor in ("sec\nreto", "sec\rreto"):
+    def test_line_break(self):
+        for value in ("sec\nret", "sec\rret"):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("pipeline_mcp.core.environment.env_ignorado", return_value=True):
+                with patch("pipeline_mcp.core.environment.env_ignored", return_value=True):
                     with self.assertRaises(ValueError) as ctx:
-                        guardar_claves_env(tmp, {"A": valor})
+                        save_keys_to_env(tmp, {"A": value})
                 self.assertFalse((Path(tmp) / ".env").exists())
                 self.assertNotIn("sec", str(ctx.exception))
-                self.assertNotIn("reto", str(ctx.exception))
-                with patch("pipeline_mcp.core.environment.env_ignorado", return_value=True):
+                self.assertNotIn("ret", str(ctx.exception))
+                with patch("pipeline_mcp.core.environment.env_ignored", return_value=True):
                     (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
                     with self.assertRaises(ValueError):
-                        guardar_claves_env(tmp, {"A": valor})
+                        save_keys_to_env(tmp, {"A": value})
                 self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "X=1\n")
 
-    def test_nombre_invalido(self):
-        for nombre in ("1A", "A B"):
+    def test_invalid_name(self):
+        for name in ("1A", "A B"):
             with tempfile.TemporaryDirectory() as tmp:
-                with patch("pipeline_mcp.core.environment.env_ignorado", return_value=True):
+                with patch("pipeline_mcp.core.environment.env_ignored", return_value=True):
                     with self.assertRaises(ValueError):
-                        guardar_claves_env(tmp, {nombre: "x"})
+                        save_keys_to_env(tmp, {name: "x"})
                 self.assertFalse((Path(tmp) / ".env").exists())
 
-    def test_todo_vacio(self):
+    def test_all_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("pipeline_mcp.core.environment.env_ignorado", return_value=False):
-                self.assertEqual(guardar_claves_env(tmp, {"A": "", "B": "   "}), [])
+            with patch("pipeline_mcp.core.environment.env_ignored", return_value=False):
+                self.assertEqual(save_keys_to_env(tmp, {"A": "", "B": "   "}), [])
             self.assertFalse((Path(tmp) / ".env").exists())
 
 
