@@ -66,8 +66,8 @@ class RunsTests(unittest.TestCase):
             self.assertEqual(list_runs(tmp), [])
             _write_state(root, "20261201-100000", "old", ["done", "failed", "skipped"])
             _write_state(root, "20261202-100000", "x" * 80, ["pending", "pending"])
-            (root / ".pipeline" / "roto").mkdir()
-            (root / ".pipeline" / "roto" / "state.json").write_text("{", encoding="utf-8")
+            (root / ".pipeline" / "broken").mkdir()
+            (root / ".pipeline" / "broken" / "state.json").write_text("{", encoding="utf-8")
             runs = list_runs(tmp)
             self.assertEqual([e.run_id for e in runs], ["20261202-100000", "20261201-100000"])
             self.assertIn("plan not executed", runs[0].summary)
@@ -89,7 +89,7 @@ class GitTests(unittest.TestCase):
         root = Path(tmp.name)
         self.assertEqual(pending_changes(tmp.name), [])
         (root / "pipeline.json").write_text("{}", encoding="utf-8")
-        (root / "CLAUDE.md").write_text("# Proyecto con acentos: ñ", encoding="utf-8")
+        (root / "CLAUDE.md").write_text("# Project with accents: ñ", encoding="utf-8")
         (root / "código.py").write_text("x = 1\n", encoding="utf-8")
         (root / ".pipeline" / "1").mkdir(parents=True)
         (root / ".pipeline" / "1" / "state.json").write_text("{}", encoding="utf-8")
@@ -132,7 +132,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_nonexistent_command(self):
         lines, codes = [], []
-        Process(["no-existe-este-programa-xyz"], "", lines.append, codes.append)
+        Process(["this-program-does-not-exist-xyz"], "", lines.append, codes.append)
         self.assertEqual(codes, [None])
         self.assertTrue(lines)
 
