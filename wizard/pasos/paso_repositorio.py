@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from wizard.logica.requisitos import Comprobacion, comprobar_requisitos, todo_correcto
+from wizard.logica.requisitos import Comprobacion, comprobar_requisitos, obtener_raiz_repo, todo_correcto
 from wizard.pasos.base import Paso
 
 
@@ -36,6 +36,9 @@ class PasoRepositorio(Paso):
         self.marco_resultados = ttk.Frame(self)
         self.marco_resultados.pack(fill="both", expand=True)
 
+        self.etiqueta_raiz = ttk.Label(self, text="", wraplength=640, justify="left")
+        self.etiqueta_raiz.pack(anchor="w", pady=(8, 0))
+
         self.resultados: list[Comprobacion] = []
 
         self.var_ruta.trace_add("write", self._ruta_cambiada)
@@ -55,6 +58,8 @@ class PasoRepositorio(Paso):
             or not self.resultados
         ):
             self.estado.requisitos_ok = False
+            self.estado.raiz_repo = ""
+            self.etiqueta_raiz.config(text="")
             self.mostrar_resultados([])
             self.notificar_cambio()
 
@@ -64,6 +69,15 @@ class PasoRepositorio(Paso):
         self.estado.ruta_repo = ruta
         self.mostrar_resultados(resultados)
         self.estado.requisitos_ok = todo_correcto(resultados)
+        if self.estado.requisitos_ok:
+            raiz = obtener_raiz_repo(ruta)
+            self.estado.raiz_repo = raiz or ruta
+            self.etiqueta_raiz.config(
+                text=f"Raíz del repositorio: {self.estado.raiz_repo}"
+            )
+        else:
+            self.estado.raiz_repo = ""
+            self.etiqueta_raiz.config(text="")
         self.notificar_cambio()
 
     def mostrar_resultados(self, resultados: list[Comprobacion]) -> None:

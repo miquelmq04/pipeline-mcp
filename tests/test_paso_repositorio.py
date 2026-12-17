@@ -37,10 +37,16 @@ class TestPasoRepositorio(unittest.TestCase):
             "wizard.pasos.paso_repositorio.comprobar_requisitos",
             return_value=OK,
         ) as mock_comprobar:
-            self.paso.var_ruta.set("C:/repo")
-            self.paso.comprobar()
-            mock_comprobar.assert_called_once_with("C:/repo")
+            with unittest.mock.patch(
+                "wizard.pasos.paso_repositorio.obtener_raiz_repo",
+                return_value="C:\\raiz",
+            ):
+                self.paso.var_ruta.set("C:/repo")
+                self.paso.comprobar()
+                mock_comprobar.assert_called_once_with("C:/repo")
         self.assertEqual(self.estado.ruta_repo, "C:/repo")
+        self.assertEqual(self.estado.raiz_repo, "C:\\raiz")
+        self.assertIn("C:\\raiz", self.paso.etiqueta_raiz.cget("text"))
         self.assertTrue(self.estado.requisitos_ok)
         self.assertTrue(self.paso.puede_avanzar())
         self.assertEqual(len(self.paso.marco_resultados.winfo_children()), 4)
@@ -56,16 +62,44 @@ class TestPasoRepositorio(unittest.TestCase):
         self.assertFalse(self.estado.requisitos_ok)
         self.assertFalse(self.paso.puede_avanzar())
 
+    def test_raiz_vacia_usa_ruta(self) -> None:
+        with unittest.mock.patch(
+            "wizard.pasos.paso_repositorio.comprobar_requisitos",
+            return_value=OK,
+        ), unittest.mock.patch(
+            "wizard.pasos.paso_repositorio.obtener_raiz_repo",
+            return_value="",
+        ):
+            self.paso.var_ruta.set("C:/repo")
+            self.paso.comprobar()
+        self.assertEqual(self.estado.raiz_repo, "C:/repo")
+
+    def test_incorrecto_no_llama_raiz(self) -> None:
+        with unittest.mock.patch(
+            "wizard.pasos.paso_repositorio.comprobar_requisitos",
+            return_value=MAL,
+        ), unittest.mock.patch(
+            "wizard.pasos.paso_repositorio.obtener_raiz_repo",
+        ) as mock_raiz:
+            self.paso.var_ruta.set("C:/repo")
+            self.paso.comprobar()
+        mock_raiz.assert_not_called()
+        self.assertEqual(self.estado.raiz_repo, "")
+
     def test_cambiar_ruta_invalida_comprobacion(self) -> None:
         with unittest.mock.patch(
             "wizard.pasos.paso_repositorio.comprobar_requisitos",
             return_value=OK,
+        ), unittest.mock.patch(
+            "wizard.pasos.paso_repositorio.obtener_raiz_repo",
+            return_value="C:\\raiz",
         ):
             self.paso.var_ruta.set("C:/repo")
             self.paso.comprobar()
         self.assertTrue(self.estado.requisitos_ok)
         self.paso.var_ruta.set("C:/otro")
         self.assertFalse(self.estado.requisitos_ok)
+        self.assertEqual(self.estado.raiz_repo, "")
         self.assertEqual(len(self.paso.marco_resultados.winfo_children()), 0)
 
     def test_app_primer_paso(self) -> None:
