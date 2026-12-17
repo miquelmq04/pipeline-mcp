@@ -4,9 +4,12 @@ Nunca se devuelven ni se muestran los valores de las variables: solo si existen.
 """
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+_NOMBRE_VALIDO = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def env_ignorado(raiz: str) -> bool | None:
@@ -57,6 +60,52 @@ def leer_nombres_env(raiz: str) -> set[str]:
         if nombre and valor:
             nombres.add(nombre)
     return nombres
+
+
+def guardar_claves_env(raiz: str, claves: dict[str, str]) -> list[str]:
+    """Escribe las claves en el .env de la raíz si git ignora .env.
+
+    Sustituye las líneas de las variables existentes y conserva el resto del
+    archivo. Devuelve los nombres escritos. Nunca incluye valores en los
+    mensajes (ni de error ni de otro tipo).
+    """
+    limpias: dict[str, str] = {}
+    for nombre, valor in claves.items():
+        valor = (valor or "").strip()
+        if valor == "":
+            continue
+        nombre = nombre.strip()
+        if not _NOMBRE_VALIDO.match(nombre):
+            raise ValueError(f"Nombre de variable no válido: {nombre!r}")
+        if "\n" in valor or "\r" in valor:
+            raise ValueError(f"El valor de {nombre} contiene saltos de línea.")
+        limpias[nombre] = valor
+    if not limpias:
+        return []
+    if env_ignorado(raiz) is not True:
+        raise ValueError("git no ignora .env: añade .env a .gitignore antes de guardar claves.")
+    ruta = Path(raiz) / ".env"
+    if ruta.exists():
+        lineas = ruta.read_text(encoding="utf-8", errors="replace").splitlines()
+    else:
+        lineas = []
+    escritas: set[str] = set()
+    for i, linea in enumerate(lineas):
+        s = linea.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        if s.startswith("export "):
+            s = s[len("export "):]
+        nombre = s.partition("=")[0].strip()
+        if nombre in limpias:
+            lineas[i] = f"{nombre}={limpias[nombre]}"
+            escritas.add(nombre)
+    for nombre in limpias:
+        if nombre not in escritas:
+            lineas.append(f"{nombre}={limpias[nombre]}")
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lineas) + "\n")
+    return list(limpias.keys())
 
 
 @dataclass(frozen=True)

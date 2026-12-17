@@ -16,6 +16,7 @@ from wizard.logica.entorno import (
     aviso_anthropic,
     env_ignorado,
     estado_variables,
+    guardar_claves_env,
     instrucciones_env,
     leer_nombres_env,
 )
@@ -86,6 +87,71 @@ class VariablesTests(unittest.TestCase):
         self.assertIn("DEEPSEEK_API_KEY=", texto)
         self.assertNotIn("ANTHROPIC_API_KEY", texto)
         self.assertIn("No hace falta", instrucciones_env([]))
+
+
+class GuardarClavesEnvTests(unittest.TestCase):
+    def test_crea_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                self.assertEqual(guardar_claves_env(tmp, {"A": "  v1  ", "B": ""}), ["A"])
+            self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "A=v1\n")
+
+    def test_sustituye_y_conserva_comentarios(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".env").write_text(
+                "# comentario\nexport A=viejo\nOTRA=x\n\n# fin\n", encoding="utf-8"
+            )
+            with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                self.assertEqual(
+                    guardar_claves_env(tmp, {"A": "nuevo", "B": "b"}), ["A", "B"]
+                )
+            self.assertEqual(
+                (Path(tmp) / ".env").read_text(encoding="utf-8"),
+                "# comentario\nA=nuevo\nOTRA=x\n\n# fin\nB=b\n",
+            )
+
+    def test_no_ignorado(self):
+        for valor in (False, None):
+            with tempfile.TemporaryDirectory() as tmp:
+                with patch("wizard.logica.entorno.env_ignorado", return_value=valor):
+                    with self.assertRaises(ValueError) as ctx:
+                        guardar_claves_env(tmp, {"A": "secreto"})
+                self.assertFalse((Path(tmp) / ".env").exists())
+                self.assertNotIn("secreto", str(ctx.exception))
+                with patch("wizard.logica.entorno.env_ignorado", return_value=valor):
+                    (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        guardar_claves_env(tmp, {"A": "secreto"})
+                self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "X=1\n")
+
+    def test_salto_de_linea(self):
+        for valor in ("sec\nreto", "sec\rreto"):
+            with tempfile.TemporaryDirectory() as tmp:
+                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                    with self.assertRaises(ValueError) as ctx:
+                        guardar_claves_env(tmp, {"A": valor})
+                self.assertFalse((Path(tmp) / ".env").exists())
+                self.assertNotIn("sec", str(ctx.exception))
+                self.assertNotIn("reto", str(ctx.exception))
+                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                    (Path(tmp) / ".env").write_text("X=1\n", encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        guardar_claves_env(tmp, {"A": valor})
+                self.assertEqual((Path(tmp) / ".env").read_text(encoding="utf-8"), "X=1\n")
+
+    def test_nombre_invalido(self):
+        for nombre in ("1A", "A B"):
+            with tempfile.TemporaryDirectory() as tmp:
+                with patch("wizard.logica.entorno.env_ignorado", return_value=True):
+                    with self.assertRaises(ValueError):
+                        guardar_claves_env(tmp, {nombre: "x"})
+                self.assertFalse((Path(tmp) / ".env").exists())
+
+    def test_todo_vacio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("wizard.logica.entorno.env_ignorado", return_value=False):
+                self.assertEqual(guardar_claves_env(tmp, {"A": "", "B": "   "}), [])
+            self.assertFalse((Path(tmp) / ".env").exists())
 
 
 class DiagnosticoTests(unittest.TestCase):
