@@ -1,11 +1,15 @@
 import os
 from pathlib import Path
 
+import pipeline_mcp.bundled
 from pipeline_mcp.core.diagnostics import load_settings
 from pipeline_mcp.mcp.protocol import ToolError
 
 ORCHESTRATOR_VARIABLE = "PIPELINE_ORCHESTRATOR"
 ORCHESTRATOR_SETTINGS_KEY = "orchestrator_path"
+BUNDLED_ORCHESTRATOR = str(
+    Path(pipeline_mcp.bundled.__file__).resolve().parent / "orquestrador.py"
+)
 
 REPO_PROPERTY = {
     "type": "string",
@@ -14,8 +18,9 @@ REPO_PROPERTY = {
 ORCHESTRATOR_PROPERTY = {
     "type": "string",
     "description": (
-        "Path of orquestrador.py. Optional: if omitted, the PIPELINE_ORCHESTRATOR "
-        "variable or ~/.pipeline-mcp.json is used."
+        'Path of orquestrador.py. Optional: if omitted, the PIPELINE_ORCHESTRATOR '
+        'variable, then "orchestrator_path" in ~/.pipeline-mcp.json, then the copy '
+        "bundled with pipeline-mcp is used."
     ),
 }
 
@@ -58,9 +63,13 @@ def resolve_orchestrator(
         settings = load_settings(settings_path) or {}
         candidate = _candidate(settings.get(ORCHESTRATOR_SETTINGS_KEY))
     if not candidate:
+        bundled = Path(BUNDLED_ORCHESTRATOR)
+        if bundled.is_file():
+            return str(bundled.resolve())
         raise ToolError(
-            'Cannot find orquestrador.py: pass it in the "orchestrator" argument, '
-            "set the PIPELINE_ORCHESTRATOR variable or save "
+            "Cannot find orquestrador.py: the bundled copy is missing at "
+            f"{BUNDLED_ORCHESTRATOR}. Pass it in the \"orchestrator\" argument, set the "
+            "PIPELINE_ORCHESTRATOR variable or save "
             '"orchestrator_path" in ~/.pipeline-mcp.json.'
         )
     path = Path(candidate).expanduser()
