@@ -5,9 +5,11 @@ import sys
 from dataclasses import dataclass, field
 from typing import Callable, TextIO
 
+from pipeline_mcp import __version__
+
 VERSION_PROTOCOLO = "2025-06-18"
 NOMBRE_SERVIDOR = "pipeline"
-VERSION_SERVIDOR = "0.1.0"
+VERSION_SERVIDOR = __version__
 
 
 class ErrorHerramienta(Exception):
