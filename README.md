@@ -39,6 +39,8 @@ flowchart TD
 5. Everything lands on a branch `ia/<id>` with `report.md` (cost included).
 6. You review the branch and merge it yourself: the pipeline never pushes or merges.
 
+When your agent connects, the server sends it these workflow instructions, so no extra skill is needed.
+
 API keys go from a local masked window (`request_key`) straight to `.env` and never pass through the agent.
 
 ## Requirements

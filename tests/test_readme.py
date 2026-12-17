@@ -61,6 +61,13 @@ class TestReadme(unittest.TestCase):
         ]
         self.assertNotIn("PIPELINE_ORCHESTRATOR", section)
 
+    def test_mentions_workflow_instructions(self):
+        section = self.text[
+            self.text.index("## How it works") : self.text.index("## Requirements")
+        ]
+        self.assertIn("workflow instructions", section)
+        self.assertIn("no extra skill is needed", section)
+
 
 if __name__ == "__main__":
     unittest.main()

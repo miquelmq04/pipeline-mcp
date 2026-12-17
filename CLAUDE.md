@@ -9,6 +9,7 @@ An MCP server (Model Context Protocol) with the tools each person's agent (Claud
 - `pipeline_mcp/bundled/`: a bundled, unmodified copy of `orquestrador.py` from the pipeline-setup skill (plus an `__init__.py` so it is packaged). Never edit it by hand; to update it, replace it with a newer copy from the skill.
 - `pipeline_mcp/mcp/`: the MCP server.
   - `protocol.py`: JSON-RPC 2.0 over stdio, no dependencies, `Tool` and `ToolError`.
+  - `instructions.py`: `INSTRUCTIONS`, the workflow and rules text sent in the `initialize` result (no imports).
   - `tools.py`: `NAMES` and `all_tools()`, the registry that joins `tools_repo.TOOLS`, `tools_keys.TOOLS` and `tools_runs.TOOLS`.
   - `tools_repo.py`, `tools_keys.py`, `tools_runs.py`: the tools by area.
   - `common.py`: shared schema helpers, `REPO_PROPERTY`, `ORCHESTRATOR_PROPERTY`, resolution of the orchestrator path, and `BUNDLED_ORCHESTRATOR` (absolute path of the bundled copy).
@@ -22,7 +23,7 @@ An MCP server (Model Context Protocol) with the tools each person's agent (Claud
 
 ## MCP protocol (stdio transport)
 - One JSON-RPC 2.0 message per line on stdin and stdout, in UTF-8, with only messages on stdout and any logging on stderr.
-- `initialize` replies `{"protocolVersion": <the client's, or "2025-06-18">, "capabilities": {"tools": {}}, "serverInfo": {"name": "pipeline", "version": <pipeline_mcp.__version__, currently "0.1.0">}}`.
+- `initialize` replies `{"protocolVersion": <the client's, or "2025-06-18">, "capabilities": {"tools": {}}, "serverInfo": {"name": "pipeline", "version": <pipeline_mcp.__version__, currently "0.1.0">}, "instructions": INSTRUCTIONS}`, where `INSTRUCTIONS` (from `pipeline_mcp/mcp/instructions.py`) is the workflow and the rules of the pipeline-setup skill; MCP clients add it to the agent's context, so the agent does not need the skill installed.
 - Notifications (no `id`, for example `notifications/initialized`) get no reply.
 - `ping` → `{}`. `tools/list` → `{"tools": [{name, description, inputSchema}]}`.
 - `tools/call` with `{name, arguments}` → `{"content": [{"type": "text", "text": <result JSON>}]}`; on failure the same shape with `"isError": true` and a clear message in English; it is not a JSON-RPC error.
@@ -50,6 +51,7 @@ The path of `orquestrador.py` is resolved in this order: the `orchestrator` argu
 - `plan` always with `--plan-only`; never `--yes`, `--pr`, push or merge.
 - **Language: English.** The project language is English: tool names, functions, variables, messages, descriptions, comments, docstrings, tests and documentation are all in English (the only exceptions are `orquestrador.py`, including the bundled copy, and its Catalan output).
 - Every new feature comes with its tests in `tests/`. The server tests talk to it over stdin/stdout as an MCP client would.
+- When a tool is added or renamed, update `INSTRUCTIONS` in `pipeline_mcp/mcp/instructions.py` as well: `tests/test_instructions.py` checks that every tool in `NAMES` is mentioned and that every tool-like name in the text exists.
 
 ## Tests
 py -m unittest -q
