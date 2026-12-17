@@ -222,44 +222,44 @@ class TestMCPE2E(unittest.TestCase):
         _, es_error = cliente.llamar("no_existe", {})
         self.assertTrue(es_error)
 
-        # (7) detectar_tests sin repo
-        _, es_error = cliente.llamar("detectar_tests", {})
+        # (7) detect_tests sin repo
+        _, es_error = cliente.llamar("detect_tests", {})
         self.assertTrue(es_error)
 
         # (8) requisitos y commit inicial
         requisitos, es_error = cliente.llamar(
-            "comprobar_requisitos", {"repo": str(repo)}
+            "check_requirements", {"repo": str(repo)}
         )
         self.assertFalse(es_error, requisitos)
-        self.assertIs(_buscar(requisitos, "todo_correcto"), False)
+        self.assertIs(_buscar(requisitos, "all_ok"), False)
 
         commit, es_error = cliente.llamar(
-            "crear_commit_inicial", {"repo": str(repo)}
+            "create_initial_commit", {"repo": str(repo)}
         )
         if es_error:
             commit, es_error = cliente.llamar(
-                "crear_commit_inicial",
-                {"repo": str(repo), "mensaje": "Inicial"},
+                "create_initial_commit",
+                {"repo": str(repo), "message": "Inicial"},
             )
         self.assertFalse(es_error, commit)
-        self.assertIs(_buscar(commit, "creado"), True)
+        self.assertIs(_buscar(commit, "created"), True)
 
         requisitos, es_error = cliente.llamar(
-            "comprobar_requisitos", {"repo": str(repo)}
+            "check_requirements", {"repo": str(repo)}
         )
         self.assertFalse(es_error, requisitos)
-        self.assertIs(_buscar(requisitos, "todo_correcto"), True)
+        self.assertIs(_buscar(requisitos, "all_ok"), True)
 
-        # (9) detectar_tests con repo
+        # (9) detect_tests con repo
         tests, es_error = cliente.llamar(
-            "detectar_tests", {"repo": str(repo)}
+            "detect_tests", {"repo": str(repo)}
         )
         self.assertFalse(es_error, tests)
-        self.assertIs(_buscar(tests, "encontrado"), True)
+        self.assertIs(_buscar(tests, "found"), True)
 
         # (10) escribir configuracion
         config, es_error = cliente.llamar(
-            "escribir_configuracion",
+            "write_config",
             {
                 "repo": str(repo),
                 "planner": {"provider": "claude_cli", "model": "opus"},
@@ -267,7 +267,7 @@ class TestMCPE2E(unittest.TestCase):
             },
         )
         self.assertFalse(es_error, config)
-        escritos = _buscar(config, "escritos")
+        escritos = _buscar(config, "written")
         self.assertIsInstance(escritos, list, config)
         rutas = [
             e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)

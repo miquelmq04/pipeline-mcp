@@ -2,11 +2,11 @@ from pipeline_mcp.mcp import tools_repo, tools_keys, tools_runs
 from pipeline_mcp.mcp.protocol import Tool
 
 NOMBRES = (
-    "comprobar_requisitos",
-    "crear_commit_inicial",
-    "comprobar_sesion_claude",
-    "detectar_tests",
-    "escribir_configuracion",
+    "check_requirements",
+    "create_initial_commit",
+    "check_claude_session",
+    "detect_tests",
+    "write_config",
     "estado_claves",
     "preparar_env",
     "pedir_clave",
@@ -22,7 +22,7 @@ NOMBRES = (
 
 def todas() -> list[Tool]:
     lista = [
-        *tools_repo.HERRAMIENTAS,
+        *tools_repo.TOOLS,
         *tools_keys.HERRAMIENTAS,
         *tools_runs.HERRAMIENTAS,
     ]

@@ -37,10 +37,10 @@ herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz g
 ## Herramientas
 Todas reciben `repo` (ruta del repositorio) cuando lo necesitan y devuelven un dict JSON.
 Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué devuelve.
-- `comprobar_requisitos`, `crear_commit_inicial`: Python, git, repo git y primer commit.
-- `comprobar_sesion_claude`: `claude auth status` → solo `{"instalado", "sesion_iniciada",
+- `check_requirements`, `create_initial_commit`: Python, git, repo git y primer commit.
+- `check_claude_session`: `claude auth status` → solo `{"instalado", "sesion_iniciada",
   "metodo"}`. Nunca devuelve el correo ni otros datos de la cuenta.
-- `detectar_tests`, `escribir_configuracion` (pipeline.json y, si no existe, CLAUDE.md;
+- `detect_tests`, `write_config` (pipeline.json y, si no existe, CLAUDE.md;
   no sobrescribe pipeline.json salvo con `sobrescribir: true`).
 - `estado_claves`: qué variables hacen falta y si están definidas (sí/no, nunca valores).
 - `preparar_env`: añade .env a .gitignore si hace falta.

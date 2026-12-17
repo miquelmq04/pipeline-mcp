@@ -5,43 +5,43 @@ from pathlib import Path
 
 from pipeline_mcp.core import config, models, requirements
 from pipeline_mcp.mcp.common import REPO_PROPERTY, repo_path, schema
-from pipeline_mcp.mcp.protocol import ToolError, Tool
+from pipeline_mcp.mcp.protocol import Tool, ToolError
 
 
-def herramienta_comprobar_requisitos(argumentos: dict) -> dict:
-    repo = str(argumentos["repo"])
-    comprobaciones = requirements.check_requirements(repo)
-    correcto = requirements.all_ok(comprobaciones)
+def tool_check_requirements(arguments: dict) -> dict:
+    repo = str(arguments["repo"])
+    checks = requirements.check_requirements(repo)
+    all_ok = requirements.all_ok(checks)
     return {
-        "todo_correcto": correcto,
-        "raiz": requirements.get_repo_root(repo) if correcto else "",
-        "comprobaciones": [
-            {"nombre": x.name, "ok": x.ok, "detalle": x.detail}
-            for x in comprobaciones
+        "all_ok": all_ok,
+        "root": requirements.get_repo_root(repo) if all_ok else "",
+        "checks": [
+            {"name": check.name, "ok": check.ok, "detail": check.detail}
+            for check in checks
         ],
     }
 
 
-def herramienta_crear_commit_inicial(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    comprobacion_git = requirements.check_git_repo(repo)
-    if not comprobacion_git.ok:
-        raise ToolError(comprobacion_git.detail)
+def tool_create_initial_commit(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    git_check = requirements.check_git_repo(repo)
+    if not git_check.ok:
+        raise ToolError(git_check.detail)
     if requirements.check_first_commit(repo).ok:
-        return {"creado": False, "mensaje": "El repositorio ya tiene commits."}
-    ok, mensaje = requirements.create_initial_commit(repo)
+        return {"created": False, "message": "The repository already has commits."}
+    ok, message = requirements.create_initial_commit(repo)
     if not ok:
-        raise ToolError(mensaje)
-    return {"creado": True, "mensaje": mensaje}
+        raise ToolError(message)
+    return {"created": True, "message": message}
 
 
-def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
-    ruta = shutil.which("claude")
-    if ruta is None:
-        return {"instalado": False, "sesion_iniciada": False, "metodo": None}
+def tool_check_claude_session(arguments: dict) -> dict:
+    path = shutil.which("claude")
+    if path is None:
+        return {"installed": False, "logged_in": False, "method": None}
     try:
-        resultado = subprocess.run(
-            [ruta, "auth", "status"],
+        result = subprocess.run(
+            [path, "auth", "status"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -50,141 +50,141 @@ def herramienta_comprobar_sesion_claude(argumentos: dict) -> dict:
             stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
-        raise ToolError("«claude auth status» no ha respondido a tiempo.")
+        raise ToolError('"claude auth status" did not respond in time.')
     except (FileNotFoundError, OSError):
-        return {"instalado": False, "sesion_iniciada": False, "metodo": None}
+        return {"installed": False, "logged_in": False, "method": None}
     try:
-        datos = json.loads(resultado.stdout)
+        data = json.loads(result.stdout)
     except (TypeError, ValueError):
-        datos = None
-    if not isinstance(datos, dict):
-        return {"instalado": True, "sesion_iniciada": False, "metodo": None}
-    sesion = datos.get("loggedIn") is True
-    metodo = datos.get("authMethod") if sesion else None
-    if not isinstance(metodo, str):
-        metodo = None
-    return {"instalado": True, "sesion_iniciada": sesion, "metodo": metodo}
+        data = None
+    if not isinstance(data, dict):
+        return {"installed": True, "logged_in": False, "method": None}
+    logged_in = data.get("loggedIn") is True
+    method = data.get("authMethod") if logged_in else None
+    if not isinstance(method, str):
+        method = None
+    return {"installed": True, "logged_in": logged_in, "method": method}
 
 
-def herramienta_detectar_tests(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    orden = config.detect_test_command(repo)
-    return {"test_command": orden, "encontrado": bool(orden)}
+def tool_detect_tests(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    command = config.detect_test_command(repo)
+    return {"test_command": command, "found": bool(command)}
 
 
-def herramienta_escribir_configuracion(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    planner = argumentos["planner"]
-    executor = argumentos["executor"]
+def tool_write_config(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    planner = arguments["planner"]
+    executor = arguments["executor"]
     if not isinstance(planner, dict) or not isinstance(executor, dict):
-        raise ToolError("planner y executor deben ser objetos.")
-    for nombre, cfg in (("planner", planner), ("executor", executor)):
-        errores = models.validate_config(cfg)
-        if errores:
-            raise ToolError(nombre + ": " + " ".join(errores))
-    test_command = str(argumentos.get("test_command") or "")
+        raise ToolError("planner and executor must be objects.")
+    for which, cfg in (("planner", planner), ("executor", executor)):
+        errors = models.validate_config(cfg)
+        if errors:
+            raise ToolError(f"{which}: " + " ".join(errors))
+    test_command = str(arguments.get("test_command") or "")
     budget = config.read_number(
-        str(argumentos.get("budget_usd", 3.0)), exclusive_minimum=True
+        str(arguments.get("budget_usd", 3.0)), exclusive_minimum=True
     )
     if budget is None:
-        raise ToolError("budget_usd debe ser un número mayor que 0.")
-    precios = argumentos.get("precios") or config.default_prices()
-    context_files = argumentos.get("context_files")
-    sobrescribir = argumentos.get("sobrescribir") is True
+        raise ToolError("budget_usd must be a number greater than 0.")
+    prices = arguments.get("prices") or config.default_prices()
+    context_files = arguments.get("context_files")
+    overwrite = arguments.get("overwrite") is True
     try:
-        datos = config.build_pipeline(
-            test_command, planner, executor, precios, budget, context_files
+        data = config.build_pipeline(
+            test_command, planner, executor, prices, budget, context_files
         )
     except (TypeError, ValueError, AttributeError):
         raise ToolError(
-            "precios no válidos: deben ser {modelo: [entrada, salida]} en dólares por millón de tokens."
+            "Invalid prices: they must be {model: [input, output]} in dollars per million tokens."
         )
-    nombre = str(argumentos.get("nombre_proyecto") or Path(repo).name)
+    project_name = str(arguments.get("project_name") or Path(repo).name)
     try:
-        escritos = config.write_files(
+        written = config.write_files(
             repo,
-            config.pipeline_to_text(datos),
-            config.claude_md_template(nombre, test_command),
-            sobrescribir,
+            config.pipeline_to_text(data),
+            config.claude_md_template(project_name, test_command),
+            overwrite,
         )
     except FileExistsError:
         raise ToolError(
-            "Ya existe pipeline.json. Vuelve a llamar con sobrescribir: true solo si la persona quiere reemplazarlo."
+            "pipeline.json already exists. Call again with overwrite: true only if the person wants to replace it."
         )
     return {
-        "escritos": [Path(e).name for e in escritos],
-        "variables_necesarias": models.required_variables(planner, executor),
-        "usa_suscripcion": models.uses_subscription(planner, executor),
+        "written": [Path(path).name for path in written],
+        "required_variables": models.required_variables(planner, executor),
+        "uses_subscription": models.uses_subscription(planner, executor),
     }
 
 
-HERRAMIENTAS: list[Tool] = [
+TOOLS: list[Tool] = [
     Tool(
-        "comprobar_requisitos",
-        "Comprueba los requisitos del repositorio (que la carpeta exista, que sea un repositorio git y que tenga commit inicial). Úsala antes de configurar el pipeline o cuando necesites saber qué falta. Devuelve todo_correcto, la raíz del repositorio si todo está correcto y la lista de comprobaciones con nombre, ok y detalle.",
+        "check_requirements",
+        "Checks the repository requirements: that the folder exists, that it is a git repository and that it has an initial commit. Use it before configuring the pipeline or when you need to know what is missing. Returns all_ok, root (the repository root if everything is correct) and checks (a list with name, ok and detail).",
         schema({"repo": REPO_PROPERTY}, ["repo"]),
-        herramienta_comprobar_requisitos,
+        tool_check_requirements,
     ),
     Tool(
-        "crear_commit_inicial",
-        "Crea el commit inicial en un repositorio git que todavía no tiene commits. Úsala cuando comprobar_requisitos indique que falta el primer commit; si el repositorio ya tiene commits no hace nada. Devuelve creado (true si se ha creado el commit) y un mensaje.",
+        "create_initial_commit",
+        "Creates the initial commit in a git repository that has no commits yet. Use it when check_requirements reports that the first commit is missing; if the repository already has commits it does nothing. Returns created (true if the commit was created) and a message.",
         schema({"repo": REPO_PROPERTY}, ["repo"]),
-        herramienta_crear_commit_inicial,
+        tool_create_initial_commit,
     ),
     Tool(
-        "comprobar_sesion_claude",
-        "Comprueba si la CLI de Claude está instalada y si hay una sesión iniciada. Úsala para saber si un provider claude_cli puede funcionar con suscripción. Devuelve instalado, sesion_iniciada y metodo (por ejemplo claude.ai), sin datos personales.",
+        "check_claude_session",
+        "Checks whether the Claude CLI is installed and whether a session is logged in. Use it to know if a claude_cli provider can work with a subscription. Returns installed, logged_in and method (for example claude.ai), without personal data.",
         schema({}),
-        herramienta_comprobar_sesion_claude,
+        tool_check_claude_session,
     ),
     Tool(
-        "detectar_tests",
-        "Detecta el comando de tests del repositorio (pytest, npm test, etc.). Úsala para elegir test_command antes de escribir la configuración. Devuelve test_command (cadena vacía si no se detecta) y encontrado.",
+        "detect_tests",
+        "Detects the repository test command (pytest, npm test, etc.). Use it to choose test_command before writing the configuration. Returns test_command (an empty string if none is detected) and found.",
         schema({"repo": REPO_PROPERTY}, ["repo"]),
-        herramienta_detectar_tests,
+        tool_detect_tests,
     ),
     Tool(
-        "escribir_configuracion",
-        "Crea pipeline.json con la configuración del pipeline y crea CLAUDE.md solo si no existe. No sobrescribe pipeline.json salvo que se pase sobrescribir: true. Para Anthropic por API se usa key_env PIPELINE_ANTHROPIC_KEY. Úsala cuando ya tengas un planner y un executor válidos. Devuelve los archivos escritos, las variables de clave necesarias (variables_necesarias) y si se usa suscripción (usa_suscripcion).",
+        "write_config",
+        "Creates pipeline.json with the pipeline configuration and creates CLAUDE.md only if it does not exist. It does not overwrite pipeline.json unless overwrite: true is passed. For Anthropic over API it uses key_env PIPELINE_ANTHROPIC_KEY. Use it when you already have a valid planner and executor. Returns written (the files written), required_variables (the required key variables) and uses_subscription (whether a subscription is used).",
         schema(
             {
                 "repo": REPO_PROPERTY,
                 "test_command": {
                     "type": "string",
-                    "description": "Comando para ejecutar los tests del proyecto (por ejemplo pytest). Si se omite, se deja vacío.",
+                    "description": "Command to run the project tests (for example pytest). If omitted, it is left empty.",
                 },
                 "planner": {
                     "type": "object",
-                    "description": "Configuración del planner: provider, model y, según el proveedor, base_url, key_env o command.",
+                    "description": "Planner configuration: provider, model and, depending on the provider, base_url, key_env or command.",
                 },
                 "executor": {
                     "type": "object",
-                    "description": "Configuración del executor: provider, model y, según el proveedor, base_url, key_env o command.",
+                    "description": "Executor configuration: provider, model and, depending on the provider, base_url, key_env or command.",
                 },
                 "budget_usd": {
                     "type": "number",
-                    "description": "Presupuesto máximo en dólares para cada ejecución; debe ser mayor que 0. Por defecto 3.0.",
+                    "description": "Maximum budget in dollars for each run; it must be greater than 0. Defaults to 3.0.",
                 },
-                "precios": {
+                "prices": {
                     "type": "object",
-                    "description": "Precios por modelo en dólares por millón de tokens con forma {modelo: [entrada, salida]}.",
+                    "description": "Prices per model in dollars per million tokens with the shape {model: [input, output]}.",
                 },
                 "context_files": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Lista de rutas de archivos de contexto que se incluirán en el pipeline.",
+                    "description": "List of context file paths to include in the pipeline.",
                 },
-                "nombre_proyecto": {
+                "project_name": {
                     "type": "string",
-                    "description": "Nombre del proyecto para CLAUDE.md; por defecto el nombre de la carpeta del repositorio.",
+                    "description": "Project name for CLAUDE.md; defaults to the repository folder name.",
                 },
-                "sobrescribir": {
+                "overwrite": {
                     "type": "boolean",
-                    "description": "Si es true, reemplaza pipeline.json si ya existe. CLAUDE.md nunca se sobrescribe.",
+                    "description": "If true, it replaces pipeline.json if it already exists. CLAUDE.md is never overwritten.",
                 },
             },
             ["repo", "planner", "executor"],
         ),
-        herramienta_escribir_configuracion,
+        tool_write_config,
     ),
 ]

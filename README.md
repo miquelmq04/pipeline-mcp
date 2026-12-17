@@ -74,11 +74,11 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 
 | Herramienta | Qué hace |
 | --- | --- |
-| `comprobar_requisitos` | Comprueba que la carpeta exista, sea un repositorio git y tenga commit inicial. |
-| `crear_commit_inicial` | Crea el primer commit si falta. |
-| `comprobar_sesion_claude` | Dice si Claude Code está instalado y con sesión iniciada, sin datos de la cuenta. |
-| `detectar_tests` | Detecta la orden de tests del proyecto. |
-| `escribir_configuracion` | Escribe `pipeline.json` y, si no existe, `CLAUDE.md`. |
+| `check_requirements` | Comprueba que la carpeta exista, sea un repositorio git y tenga commit inicial. |
+| `create_initial_commit` | Crea el primer commit si falta. |
+| `check_claude_session` | Dice si Claude Code está instalado y con sesión iniciada, sin datos de la cuenta. |
+| `detect_tests` | Detecta la orden de tests del proyecto. |
+| `write_config` | Escribe `pipeline.json` y, si no existe, `CLAUDE.md`. |
 | `estado_claves` | Qué variables de clave hacen falta y si están definidas, nunca sus valores. |
 | `preparar_env` | Añade `.env` a `.gitignore` si hace falta. |
 | `pedir_clave` | Abre una ventana local con el campo enmascarado y guarda la clave en `.env`. |
@@ -118,4 +118,4 @@ En las pruebas, entre 0,01 y 0,30 $ de ejecutora por funcionalidad; el de la dir
 
 - Pide funcionalidades concretas.
 - Mejor issues pequeñas.
-- Con DeepSeek, `escribir_configuracion` ya pone `max_tokens` 32000.
+- Con DeepSeek, `write_config` ya pone `max_tokens` 32000.
