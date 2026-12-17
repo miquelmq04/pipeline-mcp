@@ -21,9 +21,9 @@ from pipeline_mcp.core.models import (
 )
 
 try:
-    from pipeline_mcp.core.state import EstadoAsistente
+    from pipeline_mcp.core.state import WizardState
 except ImportError:  # pragma: no cover
-    from pipeline_mcp.core import EstadoAsistente
+    from pipeline_mcp.core.state import WizardState
 
 
 class TestConstantes(unittest.TestCase):
@@ -187,7 +187,7 @@ class TestValidarConfig(unittest.TestCase):
 
 class TestVariablesYPreajustes(unittest.TestCase):
     def test_variables_necesarias_por_defecto(self):
-        estado = EstadoAsistente()
+        estado = WizardState()
         self.assertEqual(
             variables_necesarias(estado.planner, estado.executor),
             ["DEEPSEEK_API_KEY"],
@@ -217,7 +217,7 @@ class TestVariablesYPreajustes(unittest.TestCase):
                 self.assertNotIn("ANTHROPIC_API_KEY", preajuste.nombre)
 
     def test_preajustes_por_defecto_coinciden_con_estado(self):
-        estado = EstadoAsistente()
+        estado = WizardState()
         self.assertEqual(PREAJUSTES_DIRECTORA[0].config, estado.planner)
         self.assertEqual(PREAJUSTES_EJECUTORA[0].config, estado.executor)
 

@@ -1,13 +1,13 @@
-"""Estado compartido entre los pasos del asistente."""
+"""State shared between the wizard steps."""
 
 from dataclasses import dataclass, field
 
 
-def _planner_por_defecto() -> dict:
+def _default_planner() -> dict:
     return {"provider": "claude_cli", "model": "opus"}
 
 
-def _executor_por_defecto() -> dict:
+def _default_executor() -> dict:
     return {
         "provider": "openai_compat",
         "model": "deepseek-v4-flash",
@@ -16,7 +16,7 @@ def _executor_por_defecto() -> dict:
     }
 
 
-def _precios_por_defecto() -> dict:
+def _default_prices() -> dict:
     return {
         "claude-opus-5-5": [4.0, 20.0],
         "claude-sonnet-5-5": [2.0, 10.0],
@@ -25,21 +25,21 @@ def _precios_por_defecto() -> dict:
 
 
 @dataclass
-class EstadoAsistente:
-    """Datos compartidos entre los pasos del asistente.
+class WizardState:
+    """Data shared between the wizard steps.
 
-    No guardar nunca claves de API en este estado.
+    Never store API keys in this state.
     """
 
-    ruta_repo: str = ""
-    requisitos_ok: bool = False
-    raiz_repo: str = ""
-    planner: dict = field(default_factory=_planner_por_defecto)
-    executor: dict = field(default_factory=_executor_por_defecto)
+    repo_path: str = ""
+    requirements_ok: bool = False
+    repo_root: str = ""
+    planner: dict = field(default_factory=_default_planner)
+    executor: dict = field(default_factory=_default_executor)
     test_command: str = ""
     budget_usd: float = 3.0
-    precios: dict = field(default_factory=_precios_por_defecto)
-    ruta_orquestador: str = ""
+    prices: dict = field(default_factory=_default_prices)
+    orchestrator_path: str = ""
 
-    def raiz(self) -> str:
-        return self.raiz_repo or self.ruta_repo
+    def root(self) -> str:
+        return self.repo_root or self.repo_path

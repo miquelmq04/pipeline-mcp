@@ -1,1 +1,1 @@
-"""Lógica sin interfaz del asistente (no importa tkinter)."""
+"""Wizard logic without a user interface (does not import tkinter)."""

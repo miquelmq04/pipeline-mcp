@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pipeline_mcp.core.state import EstadoAsistente
+from pipeline_mcp.core.state import WizardState
 from pipeline_mcp.core.requirements import (
     Comprobacion,
     comprobar_carpeta,
@@ -315,7 +315,7 @@ class TestPrimerCommitReal(unittest.TestCase):
 
 class TestEstadoAmpliado(unittest.TestCase):
     def test_valores_por_defecto(self):
-        estado = EstadoAsistente()
+        estado = WizardState()
         self.assertEqual(estado.planner, {"provider": "claude_cli", "model": "opus"})
         self.assertEqual(
             estado.executor,
@@ -327,7 +327,7 @@ class TestEstadoAmpliado(unittest.TestCase):
             },
         )
         self.assertEqual(
-            estado.precios,
+            estado.prices,
             {
                 "claude-opus-5-5": [4.0, 20.0],
                 "claude-sonnet-5-5": [2.0, 10.0],
@@ -337,20 +337,20 @@ class TestEstadoAmpliado(unittest.TestCase):
         self.assertEqual(estado.budget_usd, 3.0)
 
     def test_precios_no_compartidos(self):
-        estado_a = EstadoAsistente()
-        estado_b = EstadoAsistente()
-        estado_a.precios["claude-opus-5-5"][0] = 999.0
-        estado_a.precios["nuevo"] = [1.0, 2.0]
-        self.assertNotIn("nuevo", estado_b.precios)
-        self.assertEqual(estado_b.precios["claude-opus-5-5"], [4.0, 20.0])
+        estado_a = WizardState()
+        estado_b = WizardState()
+        estado_a.prices["claude-opus-5-5"][0] = 999.0
+        estado_a.prices["nuevo"] = [1.0, 2.0]
+        self.assertNotIn("nuevo", estado_b.prices)
+        self.assertEqual(estado_b.prices["claude-opus-5-5"], [4.0, 20.0])
 
     def test_raiz_usa_ruta_repo_si_no_hay_raiz_repo(self):
-        estado = EstadoAsistente(ruta_repo="C:/repo/sub")
-        self.assertEqual(estado.raiz(), "C:/repo/sub")
+        estado = WizardState(repo_path="C:/repo/sub")
+        self.assertEqual(estado.root(), "C:/repo/sub")
 
     def test_raiz_usa_raiz_repo_si_existe(self):
-        estado = EstadoAsistente(ruta_repo="C:/repo/sub", raiz_repo="C:/repo")
-        self.assertEqual(estado.raiz(), "C:/repo")
+        estado = WizardState(repo_path="C:/repo/sub", repo_root="C:/repo")
+        self.assertEqual(estado.root(), "C:/repo")
 
 
 if __name__ == "__main__":
