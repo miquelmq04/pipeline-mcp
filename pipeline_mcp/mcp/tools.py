@@ -10,13 +10,13 @@ NOMBRES = (
     "keys_status",
     "prepare_env",
     "request_key",
-    "diagnostico",
-    "planificar",
-    "ejecutar",
-    "estado_proceso",
-    "listar_ejecuciones",
-    "leer_plan",
-    "leer_informe",
+    "diagnose",
+    "plan",
+    "execute",
+    "process_status",
+    "list_runs",
+    "read_plan",
+    "read_report",
 )
 
 
@@ -24,9 +24,10 @@ def todas() -> list[Tool]:
     lista = [
         *tools_repo.TOOLS,
         *tools_keys.TOOLS,
-        *tools_runs.HERRAMIENTAS,
+        *tools_runs.TOOLS,
     ]
     nombres = [h.name for h in lista]
     if len(set(nombres)) != len(nombres):
         raise RuntimeError("Hay herramientas con el nombre repetido.")
     return lista
+

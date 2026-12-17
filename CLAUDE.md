@@ -46,11 +46,11 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
 - `prepare_env`: añade .env a .gitignore si hace falta.
 - `request_key`: abre en el ordenador de la persona una ventana con un campo enmascarado
   y escribe la clave en .env. Al agente solo le devuelve si se ha guardado.
-- `diagnostico`: `orquestrador.py doctor`.
-- `planificar` / `ejecutar`: lanzan `run --plan-only` / `execute <id>` en segundo plano y
-  devuelven enseguida un identificador de proceso. `estado_proceso` dice si ha terminado,
+- `diagnose`: `orquestrador.py doctor`.
+- `plan` / `execute`: lanzan `run --plan-only` / `execute <id>` en segundo plano y
+  devuelven enseguida un identificador de proceso. `process_status` dice si ha terminado,
   el código de salida, el `run_id` y las últimas líneas de la salida.
-- `listar_ejecuciones`, `leer_plan`, `leer_informe`.
+- `list_runs`, `read_plan`, `read_report`.
 - La ruta de `orquestrador.py` sale de la variable `PIPELINE_ORCHESTRATOR` o de
   `~/.pipeline-mcp.json`; las herramientas que la usan también aceptan `orquestrador`.
 
@@ -64,7 +64,7 @@ Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué d
   `.env` de la raíz solo si git lo ignora. Nunca se muestran, registran ni guardan en otro
   sitio.
 - Nunca se sugiere la variable ANTHROPIC_API_KEY (para Anthropic se usa PIPELINE_ANTHROPIC_KEY).
-- `planificar` siempre con `--plan-only`; nunca `--yes`, `--pr`, push ni merge.
+- `plan` siempre con `--plan-only`; nunca `--yes`, `--pr`, push ni merge.
 - **Idioma: inglés.** El proyecto se está traduciendo del español al inglés: todo lo nuevo o modificado (nombres de herramientas, funciones, variables, mensajes, descripciones, comentarios, docstrings, tests y documentación) va en inglés. Los nombres de archivo ya están en inglés (`pipeline_mcp/core/`, `pipeline_mcp/mcp/tools_*.py`, `tests/test_*.py`).
 - Cada funcionalidad nueva lleva sus tests en `tests/`. Los tests del servidor hablan con
   él por stdin/stdout como lo haría un cliente MCP.

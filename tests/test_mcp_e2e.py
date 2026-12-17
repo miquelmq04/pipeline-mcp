@@ -9,8 +9,8 @@ import time
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1]
-FALSO = str(RAIZ / "tests" / "fake_orchestrator.py")
+ROOT = Path(__file__).resolve().parents[1]
+FAKE = str(ROOT / "tests" / "fake_orchestrator.py")
 
 EXECUTOR_DEEPSEEK = {
     "provider": "openai_compat",
@@ -19,121 +19,121 @@ EXECUTOR_DEEPSEEK = {
     "key_env": "DEEPSEEK_API_KEY",
 }
 
-_NO_ENCONTRADO = object()
+_NOT_FOUND = object()
 
 
-def _buscar(datos, clave):
-    if isinstance(datos, dict):
-        if clave in datos:
-            return datos[clave]
-        for valor in datos.values():
-            encontrado = _buscar(valor, clave)
-            if encontrado is not _NO_ENCONTRADO:
-                return encontrado
-    elif isinstance(datos, list):
-        for valor in datos:
-            encontrado = _buscar(valor, clave)
-            if encontrado is not _NO_ENCONTRADO:
-                return encontrado
-    return _NO_ENCONTRADO
+def _find(data, key):
+    if isinstance(data, dict):
+        if key in data:
+            return data[key]
+        for value in data.values():
+            found = _find(value, key)
+            if found is not _NOT_FOUND:
+                return found
+    elif isinstance(data, list):
+        for value in data:
+            found = _find(value, key)
+            if found is not _NOT_FOUND:
+                return found
+    return _NOT_FOUND
 
 
-class ClienteMCP:
+class MCPClient:
     def __init__(self):
-        entorno = dict(
+        env = dict(
             os.environ,
             PYTHONUTF8="1",
             PYTHONIOENCODING="utf-8",
-            PIPELINE_ORCHESTRATOR=FALSO,
+            PIPELINE_ORCHESTRATOR=FAKE,
         )
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "pipeline_mcp.mcp"],
-            cwd=str(RAIZ),
+            cwd=str(ROOT),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            env=entorno,
+            env=env,
         )
-        self.cola = queue.Queue()
-        self.lineas = []
+        self.queue = queue.Queue()
+        self.lines = []
         self._id = 0
-        self._cerrado = False
-        self._codigo = None
-        self._tiempo = None
-        self._hilo_salida = threading.Thread(
-            target=self._leer_stdout, daemon=True
+        self._closed = False
+        self._code = None
+        self._elapsed = None
+        self._stdout_thread = threading.Thread(
+            target=self._read_stdout, daemon=True
         )
-        self._hilo_salida.start()
-        self._hilo_error = threading.Thread(
-            target=self._drenar_stderr, daemon=True
+        self._stdout_thread.start()
+        self._stderr_thread = threading.Thread(
+            target=self._drain_stderr, daemon=True
         )
-        self._hilo_error.start()
+        self._stderr_thread.start()
 
-    def _leer_stdout(self):
+    def _read_stdout(self):
         try:
             while True:
-                linea = self.proc.stdout.readline()
-                if not linea:
+                line = self.proc.stdout.readline()
+                if not line:
                     break
-                self.lineas.append(linea)
-                self.cola.put(linea)
+                self.lines.append(line)
+                self.queue.put(line)
         except Exception:
             pass
 
-    def _drenar_stderr(self):
+    def _drain_stderr(self):
         try:
             while True:
-                linea = self.proc.stderr.readline()
-                if not linea:
+                line = self.proc.stderr.readline()
+                if not line:
                     break
         except Exception:
             pass
 
-    def enviar_linea(self, texto):
-        self.proc.stdin.write(texto + "\n")
+    def send_line(self, text):
+        self.proc.stdin.write(text + "\n")
         self.proc.stdin.flush()
 
-    def peticion(self, metodo, params=None):
+    def request(self, method, params=None):
         self._id += 1
         ident = self._id
-        mensaje = {"jsonrpc": "2.0", "id": ident, "method": metodo}
+        message = {"jsonrpc": "2.0", "id": ident, "method": method}
         if params is not None:
-            mensaje["params"] = params
-        self.enviar_linea(json.dumps(mensaje))
-        linea = self.cola.get(timeout=30)
-        datos = json.loads(linea)
-        if datos.get("id") != ident:
+            message["params"] = params
+        self.send_line(json.dumps(message))
+        line = self.queue.get(timeout=30)
+        data = json.loads(line)
+        if data.get("id") != ident:
             raise AssertionError(
-                f"id inesperado en respuesta: {datos.get('id')!r} != {ident}"
+                f"unexpected id in response: {data.get('id')!r} != {ident}"
             )
-        return datos
+        return data
 
-    def notificar(self, metodo):
-        mensaje = {"jsonrpc": "2.0", "method": metodo}
-        self.enviar_linea(json.dumps(mensaje))
+    def notify(self, method):
+        message = {"jsonrpc": "2.0", "method": method}
+        self.send_line(json.dumps(message))
 
-    def llamar(self, nombre, argumentos):
-        respuesta = self.peticion(
-            "tools/call", {"name": nombre, "arguments": argumentos}
+    def call(self, name, arguments):
+        response = self.request(
+            "tools/call", {"name": name, "arguments": arguments}
         )
-        resultado = respuesta.get("result", {})
-        es_error = bool(resultado.get("isError", False))
-        contenido = resultado.get("content") or []
-        texto = contenido[0].get("text", "") if contenido else ""
-        if es_error:
-            return texto, True
+        result = response.get("result", {})
+        is_error = bool(result.get("isError", False))
+        content = result.get("content") or []
+        text = content[0].get("text", "") if content else ""
+        if is_error:
+            return text, True
         try:
-            return json.loads(texto), False
+            return json.loads(text), False
         except (json.JSONDecodeError, TypeError):
-            return texto, False
+            return text, False
 
-    def cerrar(self):
-        if self._cerrado:
-            return self._codigo, self._tiempo
-        self._cerrado = True
-        inicio = time.monotonic()
+    def close(self):
+        if self._closed:
+            return self._code, self._elapsed
+        self._closed = True
+        start = time.monotonic()
         try:
             if self.proc.stdin is not None:
                 self.proc.stdin.close()
@@ -147,28 +147,28 @@ class ClienteMCP:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 pass
-        fin = time.monotonic()
-        self._codigo = self.proc.returncode
-        self._tiempo = fin - inicio
-        self._hilo_salida.join(timeout=5)
-        self._hilo_error.join(timeout=5)
-        return self._codigo, self._tiempo
+        end = time.monotonic()
+        self._code = self.proc.returncode
+        self._elapsed = end - start
+        self._stdout_thread.join(timeout=5)
+        self._stderr_thread.join(timeout=5)
+        return self._code, self._elapsed
 
 
 class TestMCPE2E(unittest.TestCase):
-    def test_sesion_completa(self):
-        temporal = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(temporal.cleanup)
-        repo = Path(temporal.name)
+    def test_full_session(self):
+        tempdir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tempdir.cleanup)
+        repo = Path(tempdir.name)
 
-        for comando in (
+        for command in (
             ["git", "init", "-q"],
             ["git", "config", "user.email", "test@example.com"],
             ["git", "config", "user.name", "Test"],
             ["git", "config", "core.autocrlf", "false"],
         ):
             subprocess.run(
-                comando,
+                command,
                 cwd=str(repo),
                 check=True,
                 stdout=subprocess.DEVNULL,
@@ -180,11 +180,11 @@ class TestMCPE2E(unittest.TestCase):
             "def test_ok():\n    assert True\n", encoding="utf-8"
         )
 
-        cliente = ClienteMCP()
-        self.addCleanup(cliente.cerrar)
+        client = MCPClient()
+        self.addCleanup(client.close)
 
         # (1) initialize
-        init = cliente.peticion(
+        init = client.request(
             "initialize",
             {
                 "protocolVersion": "2025-06-18",
@@ -196,69 +196,69 @@ class TestMCPE2E(unittest.TestCase):
         self.assertEqual(init["result"]["capabilities"].get("tools"), {})
 
         # (2) initialized + ping
-        cliente.notificar("notifications/initialized")
-        ping = cliente.peticion("ping")
+        client.notify("notifications/initialized")
+        ping = client.request("ping")
         self.assertEqual(ping["result"], {})
 
         # (3) tools/list
-        herramientas = cliente.peticion("tools/list")["result"]["tools"]
-        self.assertEqual(len(herramientas), 15)
-        nombres = {h["name"] for h in herramientas}
-        self.assertIn("planificar", nombres)
-        self.assertIn("request_key", nombres)
+        tools = client.request("tools/list")["result"]["tools"]
+        self.assertEqual(len(tools), 15)
+        names = {h["name"] for h in tools}
+        self.assertIn("plan", names)
+        self.assertIn("request_key", names)
 
-        # (4) JSON invalido
-        cliente.enviar_linea("{roto")
-        linea_error = cliente.cola.get(timeout=30)
-        datos_error = json.loads(linea_error)
-        self.assertIsNone(datos_error.get("id"))
-        self.assertEqual(datos_error["error"]["code"], -32700)
+        # (4) invalid JSON
+        client.send_line("{broken")
+        error_line = client.queue.get(timeout=30)
+        error_data = json.loads(error_line)
+        self.assertIsNone(error_data.get("id"))
+        self.assertEqual(error_data["error"]["code"], -32700)
 
-        # (5) metodo desconocido
-        desconocido = cliente.peticion("no/existe")
-        self.assertEqual(desconocido["error"]["code"], -32601)
+        # (5) unknown method
+        unknown = client.request("no/such")
+        self.assertEqual(unknown["error"]["code"], -32601)
 
-        # (6) tool desconocida
-        _, es_error = cliente.llamar("no_existe", {})
-        self.assertTrue(es_error)
+        # (6) unknown tool
+        _, is_error = client.call("does_not_exist", {})
+        self.assertTrue(is_error)
 
-        # (7) detect_tests sin repo
-        _, es_error = cliente.llamar("detect_tests", {})
-        self.assertTrue(es_error)
+        # (7) detect_tests without repo
+        _, is_error = client.call("detect_tests", {})
+        self.assertTrue(is_error)
 
-        # (8) requisitos y commit inicial
-        requisitos, es_error = cliente.llamar(
+        # (8) requirements and initial commit
+        requirements, is_error = client.call(
             "check_requirements", {"repo": str(repo)}
         )
-        self.assertFalse(es_error, requisitos)
-        self.assertIs(_buscar(requisitos, "all_ok"), False)
+        self.assertFalse(is_error, requirements)
+        self.assertIs(_find(requirements, "all_ok"), False)
 
-        commit, es_error = cliente.llamar(
+        commit, is_error = client.call(
             "create_initial_commit", {"repo": str(repo)}
         )
-        if es_error:
-            commit, es_error = cliente.llamar(
+        if is_error:
+            commit, is_error = client.call(
                 "create_initial_commit",
-                {"repo": str(repo), "message": "Inicial"},
+                {"repo": str(repo), "message": "Initial"},
             )
-        self.assertFalse(es_error, commit)
-        self.assertIs(_buscar(commit, "created"), True)
+        self.assertFalse(is_error, commit)
+        self.assertIs(_find(commit, "created"), True)
 
-        requisitos, es_error = cliente.llamar(
+        requirements, is_error = client.call(
             "check_requirements", {"repo": str(repo)}
         )
-        self.assertFalse(es_error, requisitos)
-        self.assertIs(_buscar(requisitos, "all_ok"), True)
+        self.assertFalse(is_error, requirements)
+        self.assertIs(_find(requirements, "all_ok"), True)
 
-        # (9) detect_tests con repo
-        tests, es_error = cliente.llamar(
+        # (9) detect_tests with repo
+        tests, is_error = client.call(
             "detect_tests", {"repo": str(repo)}
         )
-        self.assertFalse(es_error, tests)
-        self.assertIs(_buscar(tests, "found"), True)
+        self.assertFalse(is_error, tests)
+        self.assertIs(_find(tests, "found"), True)
 
-        # (10) escribir configuracion
-        config, es_error = cliente.llamar(
+        # (10) write config
+        config, is_error = client.call(
             "write_config",
             {
                 "repo": str(repo),
@@ -266,111 +266,111 @@ class TestMCPE2E(unittest.TestCase):
                 "executor": EXECUTOR_DEEPSEEK,
             },
         )
-        self.assertFalse(es_error, config)
-        escritos = _buscar(config, "written")
-        self.assertIsInstance(escritos, list, config)
-        rutas = [
+        self.assertFalse(is_error, config)
+        written = _find(config, "written")
+        self.assertIsInstance(written, list, config)
+        paths = [
             e if isinstance(e, str) else json.dumps(e, ensure_ascii=False)
-            for e in escritos
+            for e in written
         ]
         self.assertTrue(
-            any("pipeline.json" in r.replace("\\", "/") for r in rutas),
+            any("pipeline.json" in p.replace("\\", "/") for p in paths),
             config,
         )
         self.assertTrue(list(repo.rglob("pipeline.json")))
 
         # (11) prepare_env
-        env, es_error = cliente.llamar(
+        env, is_error = client.call(
             "prepare_env", {"repo": str(repo)}
         )
-        self.assertFalse(es_error, env)
-        self.assertIs(_buscar(env, "env_ignored"), True)
+        self.assertFalse(is_error, env)
+        self.assertIs(_find(env, "env_ignored"), True)
 
         # (12) keys_status
-        claves, es_error = cliente.llamar(
+        keys, is_error = client.call(
             "keys_status", {"repo": str(repo)}
         )
-        if es_error or "DEEPSEEK_API_KEY" not in json.dumps(
-            claves, ensure_ascii=False
+        if is_error or "DEEPSEEK_API_KEY" not in json.dumps(
+            keys, ensure_ascii=False
         ):
-            claves2, es_error2 = cliente.llamar("keys_status", {})
-            if not es_error2:
-                claves, es_error = claves2, es_error2
-        self.assertFalse(es_error, claves)
+            keys2, is_error2 = client.call("keys_status", {})
+            if not is_error2:
+                keys, is_error = keys2, is_error2
+        self.assertFalse(is_error, keys)
         self.assertIn(
-            "DEEPSEEK_API_KEY", json.dumps(claves, ensure_ascii=False)
+            "DEEPSEEK_API_KEY", json.dumps(keys, ensure_ascii=False)
         )
 
-        # (13) planificar y esperar a estado_proceso
-        inicio = time.monotonic()
-        plan, es_error = cliente.llamar(
-            "planificar", {"repo": str(repo), "peticion": "prueba"}
+        # (13) plan and wait on process_status
+        start = time.monotonic()
+        plan, is_error = client.call(
+            "plan", {"repo": str(repo), "request": "test"}
         )
-        self.assertFalse(es_error, plan)
-        proceso = _buscar(plan, "proceso")
-        if proceso is _NO_ENCONTRADO:
-            proceso = plan
+        self.assertFalse(is_error, plan)
+        process = _find(plan, "process")
+        if process is _NOT_FOUND:
+            process = plan
 
-        estado = None
-        while time.monotonic() - inicio < 30:
-            estado_actual, es_error = cliente.llamar(
-                "estado_proceso", {"proceso": proceso}
+        status = None
+        while time.monotonic() - start < 30:
+            current_status, is_error = client.call(
+                "process_status", {"process": process}
             )
-            if es_error:
-                self.fail(f"estado_proceso fallo: {estado_actual!r}")
-            if _buscar(estado_actual, "terminado") is True:
-                estado = estado_actual
+            if is_error:
+                self.fail(f"process_status failed: {current_status!r}")
+            if _find(current_status, "finished") is True:
+                status = current_status
                 break
             time.sleep(0.2)
-        self.assertIsNotNone(estado, "estado_proceso no termino en 30 s")
-        self.assertEqual(_buscar(estado, "codigo_salida"), 0)
+        self.assertIsNotNone(status, "process_status did not finish in 30 s")
+        self.assertEqual(_find(status, "exit_code"), 0)
 
-        run_id = _buscar(estado, "run_id")
-        if run_id is _NO_ENCONTRADO:
-            run_id = _buscar(plan, "run_id")
+        run_id = _find(status, "run_id")
+        if run_id is _NOT_FOUND:
+            run_id = _find(plan, "run_id")
 
-        # (14) leer_plan
-        plan_leido = None
-        err_plan = None
-        for argumentos in (
+        # (14) read_plan
+        read_plan = None
+        plan_error = None
+        for arguments in (
             {"repo": str(repo)},
             {"repo": str(repo), "run_id": "20261231-120000"},
-            {"proceso": proceso},
-            {"repo": str(repo), "proceso": proceso},
+            {"process": process},
+            {"repo": str(repo), "process": process},
         ):
-            plan_leido, err_plan = cliente.llamar(
-                "leer_plan", argumentos
+            read_plan, plan_error = client.call(
+                "read_plan", arguments
             )
-            if not err_plan:
-                texto_plan = (
-                    plan_leido
-                    if isinstance(plan_leido, str)
-                    else json.dumps(plan_leido, ensure_ascii=False)
+            if not plan_error:
+                plan_text = (
+                    read_plan
+                    if isinstance(read_plan, str)
+                    else json.dumps(read_plan, ensure_ascii=False)
                 )
-                if "Primera issue" in texto_plan:
+                if "Primera issue" in plan_text:
                     break
-        self.assertFalse(err_plan, plan_leido)
-        texto_plan = (
-            plan_leido
-            if isinstance(plan_leido, str)
-            else json.dumps(plan_leido, ensure_ascii=False)
+        self.assertFalse(plan_error, read_plan)
+        plan_text = (
+            read_plan
+            if isinstance(read_plan, str)
+            else json.dumps(read_plan, ensure_ascii=False)
         )
-        self.assertIn("Primera issue", texto_plan)
+        self.assertIn("Primera issue", plan_text)
 
-        if run_id is _NO_ENCONTRADO:
-            run_id = _buscar(plan_leido, "run_id")
+        if run_id is _NOT_FOUND:
+            run_id = _find(read_plan, "run_id")
         self.assertEqual(run_id, "20261231-120000")
 
-        # (15) cerrar
-        codigo, transcurrido = cliente.cerrar()
-        self.assertEqual(codigo, 0)
-        self.assertLess(transcurrido, 10)
+        # (15) close
+        code, elapsed = client.close()
+        self.assertEqual(code, 0)
+        self.assertLess(elapsed, 10)
 
-        # Todas las lineas recibidas por stdout deben ser JSON-RPC valido
-        self.assertTrue(cliente.lineas)
-        for linea in cliente.lineas:
-            datos = json.loads(linea)
-            self.assertEqual(datos.get("jsonrpc"), "2.0")
+        # All lines received on stdout must be valid JSON-RPC
+        self.assertTrue(client.lines)
+        for line in client.lines:
+            data = json.loads(line)
+            self.assertEqual(data.get("jsonrpc"), "2.0")
 
 
 if __name__ == "__main__":

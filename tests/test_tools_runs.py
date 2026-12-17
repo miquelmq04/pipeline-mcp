@@ -9,137 +9,135 @@ from unittest.mock import patch
 from pipeline_mcp.mcp import tools_runs as hp
 from pipeline_mcp.mcp.protocol import ToolError
 
-FALSO = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
+FAKE = str(Path(__file__).resolve().parent / "fake_orchestrator.py")
 
 
-class TestHerramientasProcesos(unittest.TestCase):
-    def _esperar(self, id_, segundos=20):
-        limite = time.monotonic() + segundos
-        while time.monotonic() < limite:
-            estado = hp.herramienta_estado_proceso(
-                {"proceso": id_, "lineas": 500}
+class TestProcessTools(unittest.TestCase):
+    def _wait(self, id_, seconds=20):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            status = hp.tool_process_status(
+                {"process": id_, "lines": 500}
             )
-            if estado["terminado"]:
-                return estado
+            if status["finished"]:
+                return status
             time.sleep(0.1)
-        self.fail(f"El proceso {id_} no ha terminado en {segundos} segundos.")
+        self.fail(f"Process {id_} did not finish within {seconds} seconds.")
 
-    def _planificar(self, tmp):
-        lanzado = hp.herramienta_planificar(
+    def _plan(self, tmp):
+        launched = hp.tool_plan(
             {
                 "repo": tmp,
-                "peticion": "haz algo",
-                "orchestrator": FALSO,
+                "request": "do something",
+                "orchestrator": FAKE,
             }
         )
-        estado = self._esperar(lanzado["proceso"])
-        self.assertEqual(estado["codigo_salida"], 0)
-        self.assertEqual(estado["run_id"], "20261231-120000")
-        return lanzado, estado
+        status = self._wait(launched["process"])
+        self.assertEqual(status["exit_code"], 0)
+        self.assertEqual(status["run_id"], "20261231-120000")
+        return launched, status
 
-    def test_planificar_y_leer_plan(self):
+    def test_plan_and_read_plan(self):
         with tempfile.TemporaryDirectory() as tmp:
-            lanzado, estado = self._planificar(tmp)
+            launched, status = self._plan(tmp)
 
-            self.assertIn("Pla guardat", "\n".join(estado["ultimas_lineas"]))
-            registro = Path(lanzado["registro"])
-            self.assertTrue(registro.is_file())
+            self.assertIn("Pla guardat", "\n".join(status["last_lines"]))
+            log = Path(launched["log"])
+            self.assertTrue(log.is_file())
             self.assertEqual(
-                registro.parent,
-                Path(tmp) / ".pipeline" / "_procesos",
+                log.parent,
+                Path(tmp) / ".pipeline" / "_processes",
             )
 
-            plan = hp.herramienta_leer_plan(
+            plan = hp.tool_read_plan(
                 {"repo": tmp, "run_id": "20261231-120000"}
             )
             self.assertIn("Primera issue", plan["plan"])
 
             with self.assertRaises(ToolError):
-                hp.herramienta_leer_informe(
+                hp.tool_read_report(
                     {"repo": tmp, "run_id": "20261231-120000"}
                 )
 
-    def test_ejecutar_informe_y_listar(self):
+    def test_execute_report_and_list(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self._planificar(tmp)
+            self._plan(tmp)
 
-            lanzado = hp.herramienta_ejecutar(
+            launched = hp.tool_execute(
                 {
                     "repo": tmp,
                     "run_id": "20261231-120000",
-                    "orchestrator": FALSO,
+                    "orchestrator": FAKE,
                 }
             )
-            estado = self._esperar(lanzado["proceso"])
-            self.assertEqual(estado["codigo_salida"], 0)
-            self.assertEqual(estado["run_id"], "20261231-120000")
+            status = self._wait(launched["process"])
+            self.assertEqual(status["exit_code"], 0)
+            self.assertEqual(status["run_id"], "20261231-120000")
 
-            informe = hp.herramienta_leer_informe(
+            report = hp.tool_read_report(
                 {"repo": tmp, "run_id": "20261231-120000"}
             )
-            self.assertIn("Informe", informe["informe"])
+            self.assertIn("Informe", report["report"])
 
-            ejecuciones = hp.herramienta_listar_ejecuciones({"repo": tmp})[
-                "ejecuciones"
-            ]
-            self.assertEqual(len(ejecuciones), 1)
-            self.assertEqual(ejecuciones[0]["run_id"], "20261231-120000")
-            self.assertEqual(ejecuciones[0]["hechas"], 1)
+            runs = hp.tool_list_runs({"repo": tmp})["runs"]
+            self.assertEqual(len(runs), 1)
+            self.assertEqual(runs[0]["run_id"], "20261231-120000")
+            self.assertEqual(runs[0]["done"], 1)
             self.assertNotIn(
-                "_procesos",
-                [e["run_id"] for e in ejecuciones],
+                "_processes",
+                [e["run_id"] for e in runs],
             )
 
-    def test_ejecutar_run_id_inexistente_o_no_valido(self):
+    def test_execute_nonexistent_or_invalid_run_id(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ToolError):
-                hp.herramienta_ejecutar(
+                hp.tool_execute(
                     {
                         "repo": tmp,
                         "run_id": "20260101-000000",
-                        "orchestrator": FALSO,
+                        "orchestrator": FAKE,
                     }
                 )
             with self.assertRaises(ToolError):
-                hp.herramienta_ejecutar(
+                hp.tool_execute(
                     {
                         "repo": tmp,
                         "run_id": "../x",
-                        "orchestrator": FALSO,
+                        "orchestrator": FAKE,
                     }
                 )
 
-    def test_estado_proceso_desconocido(self):
+    def test_unknown_process_status(self):
         with self.assertRaises(ToolError):
-            hp.herramienta_estado_proceso(
-                {"proceso": "proceso-que-no-existe-123"}
+            hp.tool_process_status(
+                {"process": "process-that-does-not-exist-123"}
             )
 
-    def test_planificar_usa_variable_de_entorno(self):
+    def test_plan_uses_environment_variable(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {"PIPELINE_ORCHESTRATOR": FALSO}):
-                lanzado = hp.herramienta_planificar(
-                    {"repo": tmp, "peticion": "haz algo"}
+            with patch.dict(os.environ, {"PIPELINE_ORCHESTRATOR": FAKE}):
+                launched = hp.tool_plan(
+                    {"repo": tmp, "request": "do something"}
                 )
-                estado = self._esperar(lanzado["proceso"])
-                self.assertEqual(estado["codigo_salida"], 0)
-                self.assertEqual(estado["run_id"], "20261231-120000")
+                status = self._wait(launched["process"])
+                self.assertEqual(status["exit_code"], 0)
+                self.assertEqual(status["run_id"], "20261231-120000")
 
-    def test_diagnostico(self):
+    def test_diagnose(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
                 "pipeline_mcp.mcp.tools_runs.run_doctor",
-                return_value=(0, "todo ok"),
+                return_value=(0, "everything ok"),
             ):
-                resultado = hp.herramienta_diagnostico(
-                    {"repo": tmp, "orchestrator": FALSO}
+                result = hp.tool_diagnose(
+                    {"repo": tmp, "orchestrator": FAKE}
                 )
                 self.assertEqual(
-                    resultado,
+                    result,
                     {
-                        "codigo_salida": 0,
-                        "correcto": True,
-                        "salida": "todo ok",
+                        "exit_code": 0,
+                        "ok": True,
+                        "output": "everything ok",
                     },
                 )
 
@@ -147,32 +145,32 @@ class TestHerramientasProcesos(unittest.TestCase):
                 "pipeline_mcp.mcp.tools_runs.run_doctor",
                 return_value=(
                     None,
-                    "No se encuentra orquestrador.py en: x",
+                    "Cannot find orquestrador.py in: x",
                 ),
             ):
                 with self.assertRaises(ToolError):
-                    hp.herramienta_diagnostico(
-                        {"repo": tmp, "orchestrator": FALSO}
+                    hp.tool_diagnose(
+                        {"repo": tmp, "orchestrator": FAKE}
                     )
 
-    def test_planificar_no_anade_yes_ni_pr(self):
+    def test_plan_does_not_add_yes_or_pr(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch(
                 "pipeline_mcp.mcp.tools_runs.subprocess.Popen"
             ) as popen:
-                hp.herramienta_planificar(
+                hp.tool_plan(
                     {
                         "repo": tmp,
-                        "peticion": "haz algo",
-                        "orchestrator": FALSO,
+                        "request": "do something",
+                        "orchestrator": FAKE,
                     }
                 )
                 self.assertTrue(popen.called)
                 args, kwargs = popen.call_args
-                orden = args[0]
-                self.assertIn("--plan-only", orden)
-                self.assertNotIn("--yes", orden)
-                self.assertNotIn("--pr", orden)
+                command = args[0]
+                self.assertIn("--plan-only", command)
+                self.assertNotIn("--yes", command)
+                self.assertNotIn("--pr", command)
                 self.assertIs(kwargs["stdin"], subprocess.DEVNULL)
                 self.assertIn("stdout", kwargs)
 

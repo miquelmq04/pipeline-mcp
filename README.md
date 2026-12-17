@@ -82,13 +82,13 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 | `keys_status` | Qué variables de clave hacen falta y si están definidas, nunca sus valores. |
 | `prepare_env` | Añade `.env` a `.gitignore` si hace falta. |
 | `request_key` | Abre una ventana local con el campo enmascarado y guarda la clave en `.env`. |
-| `diagnostico` | Ejecuta `orquestrador.py doctor`. |
-| `planificar` | Lanza `run --plan-only` en segundo plano. |
-| `ejecutar` | Lanza `execute <id>` en segundo plano. |
-| `estado_proceso` | Si ha terminado, el código de salida, el `run_id` y las últimas líneas. |
-| `listar_ejecuciones` | Lista las ejecuciones del repositorio. |
-| `leer_plan` | Devuelve el plan de una ejecución. |
-| `leer_informe` | Devuelve el informe de una ejecución. |
+| `diagnose` | Ejecuta `orquestrador.py doctor`. |
+| `plan` | Lanza `run --plan-only` en segundo plano. |
+| `execute` | Lanza `execute <id>` en segundo plano. |
+| `process_status` | Si ha terminado, el código de salida, el `run_id` y las últimas líneas. |
+| `list_runs` | Lista las ejecuciones del repositorio. |
+| `read_plan` | Devuelve el plan de una ejecución. |
+| `read_report` | Devuelve el informe de una ejecución. |
 
 ## Cómo se trabaja
 
@@ -99,8 +99,8 @@ En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquest
 3. Prepara el `.env` y te pide la clave con `request_key` (la escribes tú, en la ventana).
 4. Ejecuta el diagnóstico.
 5. Planifica.
-6. Revisas el plan con el agente (`leer_plan`).
-7. Ejecuta y sigues el proceso con `estado_proceso`.
+6. Revisas el plan con el agente (`read_plan`).
+7. Ejecuta y sigues el proceso con `process_status`.
 8. Lee el informe.
 9. Revisas la rama `ia/<id>` y la fusionas tú.
 

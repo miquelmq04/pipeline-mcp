@@ -22,335 +22,327 @@ from pipeline_mcp.mcp.protocol import ToolError, Tool
 _RE_RUN_ID = re.compile(r"^[0-9A-Za-z_-]+$")
 
 
-def _run_id(argumentos: dict) -> str:
-    valor = argumentos.get("run_id")
-    if not isinstance(valor, str) or not _RE_RUN_ID.fullmatch(valor):
-        raise ToolError("run_id no válido.")
-    return valor
+def _run_id(arguments: dict) -> str:
+    value = arguments.get("run_id")
+    if not isinstance(value, str) or not _RE_RUN_ID.fullmatch(value):
+        raise ToolError("Invalid run_id.")
+    return value
 
 
 @dataclass
-class ProcesoLanzado:
+class LaunchedProcess:
     id: str
-    tipo: str
+    kind: str
     popen: subprocess.Popen
-    registro: Path
+    log: Path
     run_id: str | None
 
 
-_PROCESOS: dict[str, ProcesoLanzado] = {}
-_CANDADO = threading.Lock()
+_PROCESSES: dict[str, LaunchedProcess] = {}
+_LOCK = threading.Lock()
 
 
-def lanzar(
-    orden: list[str],
+def launch(
+    command: list[str],
     repo: str,
-    tipo: str,
+    kind: str,
     run_id: str | None = None,
-) -> ProcesoLanzado:
-    id_ = f"{tipo}-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
-    carpeta = Path(repo) / ".pipeline" / "_procesos"
-    registro = carpeta / f"{id_}.log"
-    opciones = (
+) -> LaunchedProcess:
+    id_ = f"{kind}-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
+    folder = Path(repo) / ".pipeline" / "_processes"
+    log = folder / f"{id_}.log"
+    options = (
         {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
         if sys.platform.startswith("win")
         else {}
     )
 
     try:
-        carpeta.mkdir(parents=True, exist_ok=True)
-        with open(registro, "w", encoding="utf-8") as salida:
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(log, "w", encoding="utf-8") as output:
             popen = subprocess.Popen(
-                orden,
+                command,
                 cwd=repo,
                 stdin=subprocess.DEVNULL,
-                stdout=salida,
+                stdout=output,
                 stderr=subprocess.STDOUT,
                 env=dict(
                     os.environ,
                     PYTHONUTF8="1",
                     PYTHONIOENCODING="utf-8",
                 ),
-                **opciones,
+                **options,
             )
     except OSError as e:
-        raise ToolError(f"No se ha podido lanzar el proceso: {e}") from e
+        raise ToolError(f"Could not start the process: {e}") from e
 
-    proceso = ProcesoLanzado(
+    process = LaunchedProcess(
         id=id_,
-        tipo=tipo,
+        kind=kind,
         popen=popen,
-        registro=registro,
+        log=log,
         run_id=run_id,
     )
-    with _CANDADO:
-        _PROCESOS[id_] = proceso
-    return proceso
+    with _LOCK:
+        _PROCESSES[id_] = process
+    return process
 
 
-def herramienta_planificar(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    peticion = str(argumentos.get("peticion", "")).strip()
-    if not peticion:
-        raise ToolError("La petición está vacía.")
-    orquestrador = resolve_orchestrator(argumentos)
-    proceso = lanzar(
-        execution.run_command(orquestrador, repo, peticion),
+def tool_plan(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    request = str(arguments.get("request", "")).strip()
+    if not request:
+        raise ToolError("The request is empty.")
+    orchestrator = resolve_orchestrator(arguments)
+    process = launch(
+        execution.run_command(orchestrator, repo, request),
         repo,
-        "planificar",
+        "plan",
     )
     return {
-        "proceso": proceso.id,
-        "registro": str(proceso.registro),
-        "mensaje": (
-            "Planificación lanzada en segundo plano. "
-            "Consulta estado_proceso hasta que termine."
+        "process": process.id,
+        "log": str(process.log),
+        "message": (
+            "Planning started in the background. "
+            "Call process_status until it finishes."
         ),
     }
 
 
-def herramienta_ejecutar(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    run_id = _run_id(argumentos)
+def tool_execute(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    run_id = _run_id(arguments)
     if not (Path(repo) / ".pipeline" / run_id / "state.json").exists():
         raise ToolError(
-            f"No existe la ejecución {run_id} en este repositorio."
+            f"Run {run_id} does not exist in this repository."
         )
-    orquestrador = resolve_orchestrator(argumentos)
-    proceso = lanzar(
-        execution.execute_command(orquestrador, repo, run_id),
+    orchestrator = resolve_orchestrator(arguments)
+    process = launch(
+        execution.execute_command(orchestrator, repo, run_id),
         repo,
-        "ejecutar",
+        "execute",
         run_id,
     )
     return {
-        "proceso": proceso.id,
-        "registro": str(proceso.registro),
-        "mensaje": (
-            "Ejecución lanzada en segundo plano. "
-            "Consulta estado_proceso hasta que termine."
+        "process": process.id,
+        "log": str(process.log),
+        "message": (
+            "Execution started in the background. "
+            "Call process_status until it finishes."
         ),
     }
 
 
-def herramienta_estado_proceso(argumentos: dict) -> dict:
-    id_ = str(argumentos["proceso"])
-    with _CANDADO:
-        proceso = _PROCESOS.get(id_)
-    if proceso is None:
+def tool_process_status(arguments: dict) -> dict:
+    id_ = str(arguments["process"])
+    with _LOCK:
+        process = _PROCESSES.get(id_)
+    if process is None:
         raise ToolError(
-            f"No hay ningún proceso con id {id_}. Los procesos se pierden si "
-            "el servidor se reinicia; consulta listar_ejecuciones."
+            f"There is no process with id {id_}. Processes are lost if "
+            "the server restarts; call list_runs."
         )
 
-    n = argumentos.get("lineas", 40)
+    n = arguments.get("lines", 40)
     if not isinstance(n, int) or isinstance(n, bool):
         n = 40
     n = max(1, min(500, n))
 
-    codigo = proceso.popen.poll()
+    code = process.popen.poll()
     try:
-        texto = proceso.registro.read_text(encoding="utf-8", errors="replace")
+        text = process.log.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        texto = ""
+        text = ""
 
-    run_id = execution.extract_run_id(texto) or proceso.run_id
+    run_id = execution.extract_run_id(text) or process.run_id
     return {
-        "proceso": proceso.id,
-        "tipo": proceso.tipo,
-        "terminado": codigo is not None,
-        "codigo_salida": codigo,
+        "process": process.id,
+        "kind": process.kind,
+        "finished": code is not None,
+        "exit_code": code,
         "run_id": run_id,
-        "ultimas_lineas": texto.splitlines()[-n:],
+        "last_lines": text.splitlines()[-n:],
     }
 
 
-def herramienta_diagnostico(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    orquestrador = resolve_orchestrator(argumentos)
-    codigo, texto = run_doctor(orquestrador, repo)
-    if codigo is None:
-        raise ToolError(texto)
+def tool_diagnose(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    orchestrator = resolve_orchestrator(arguments)
+    exit_code, output = run_doctor(orchestrator, repo)
+    if exit_code is None:
+        raise ToolError(output)
     return {
-        "codigo_salida": codigo,
-        "correcto": codigo == 0,
-        "salida": texto,
+        "exit_code": exit_code,
+        "ok": exit_code == 0,
+        "output": output,
     }
 
 
-def herramienta_listar_ejecuciones(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
+def tool_list_runs(arguments: dict) -> dict:
+    repo = repo_path(arguments)
     return {
-        "ejecuciones": [
+        "runs": [
             {
                 "run_id": e.run_id,
-                "peticion": e.request,
-                "rama": e.branch,
+                "request": e.request,
+                "branch": e.branch,
                 "total": e.total,
-                "hechas": e.done,
-                "fallidas": e.failed,
-                "pendientes": e.pending,
-                "resumen": e.summary,
+                "done": e.done,
+                "failed": e.failed,
+                "pending": e.pending,
+                "summary": e.summary,
             }
             for e in execution.list_runs(repo)
         ]
     }
 
 
-def herramienta_leer_plan(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    run_id = _run_id(argumentos)
-    texto = execution.read_run_file(repo, run_id, "issues.md")
-    if texto is None:
+def tool_read_plan(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    run_id = _run_id(arguments)
+    text = execution.read_run_file(repo, run_id, "issues.md")
+    if text is None:
         raise ToolError(
-            f"La ejecución {run_id} no tiene plan (issues.md)."
+            f"Run {run_id} has no plan (issues.md)."
         )
-    return {"run_id": run_id, "plan": texto}
+    return {"run_id": run_id, "plan": text}
 
 
-def herramienta_leer_informe(argumentos: dict) -> dict:
-    repo = repo_path(argumentos)
-    run_id = _run_id(argumentos)
-    texto = execution.read_run_file(repo, run_id, "report.md")
-    if texto is None:
+def tool_read_report(arguments: dict) -> dict:
+    repo = repo_path(arguments)
+    run_id = _run_id(arguments)
+    text = execution.read_run_file(repo, run_id, "report.md")
+    if text is None:
         raise ToolError(
-            f"La ejecución {run_id} todavía no tiene informe (report.md): "
-            "quizá aún no se ha ejecutado o no ha terminado."
+            f"Run {run_id} has no report yet (report.md): "
+            "it may not have been executed or may not have finished."
         )
-    return {"run_id": run_id, "informe": texto}
+    return {"run_id": run_id, "report": text}
 
 
-_PROPIEDAD_PETICION = {
+_REQUEST_PROPERTY = {
     "type": "string",
-    "description": "Petición o encargo que se quiere planificar.",
+    "description": "Request or task to plan.",
 }
-_PROPIEDAD_RUN_ID = {
+_RUN_ID_PROPERTY = {
     "type": "string",
-    "description": "Identificador de la ejecución, por ejemplo 20261231-120000.",
+    "description": "Run identifier, for example 20261231-120000.",
 }
-_PROPIEDAD_PROCESO = {
+_PROCESS_PROPERTY = {
     "type": "string",
-    "description": "Identificador del proceso devuelto por planificar o ejecutar.",
+    "description": "Process id returned by plan or execute.",
 }
-_PROPIEDAD_LINEAS = {
+_LINES_PROPERTY = {
     "type": "integer",
-    "description": "Número de últimas líneas del registro que se quieren devolver (1 a 500).",
+    "description": "Number of last log lines to return (1 to 500).",
 }
 
 
-def _crear_herramienta(
-    nombre: str,
-    descripcion: str,
-    esquema_entrada: dict,
-    funcion,
-) -> Tool:
-    return Tool(name=nombre, description=descripcion, input_schema=esquema_entrada, handler=funcion)
-
-
-HERRAMIENTAS = [
-    _crear_herramienta(
-        "diagnostico",
-        (
-            "Comprueba que el repositorio y el orquestrador estén listos para "
-            "trabajar. Devuelve el código de salida y la salida del diagnóstico."
+TOOLS = [
+    Tool(
+        name="diagnose",
+        description=(
+            "Checks that the repository and the orchestrator are ready to "
+            "work. Returns the exit code and the diagnostic output."
         ),
-        schema(
+        input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
                 "orchestrator": ORCHESTRATOR_PROPERTY,
             },
             ["repo"],
         ),
-        herramienta_diagnostico,
+        handler=tool_diagnose,
     ),
-    _crear_herramienta(
-        "planificar",
-        (
-            "Crea únicamente el plan de trabajo (--plan-only) para una petición, "
-            "sin ejecutar cambios. Devuelve enseguida un id de proceso; hay que "
-            "llamar a estado_proceso repetidamente hasta que terminado sea true "
-            "para obtener el run_id y después enseñar el plan con leer_plan antes "
-            "de ejecutar."
+    Tool(
+        name="plan",
+        description=(
+            "Only creates the work plan (--plan-only) for a request, without "
+            "executing changes. Returns a process id at once; you must call "
+            "process_status repeatedly until finished is true to get the "
+            "run_id, then show the plan with read_plan before executing."
         ),
-        schema(
+        input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
-                "peticion": _PROPIEDAD_PETICION,
+                "request": _REQUEST_PROPERTY,
                 "orchestrator": ORCHESTRATOR_PROPERTY,
             },
-            ["repo", "peticion"],
+            ["repo", "request"],
         ),
-        herramienta_planificar,
+        handler=tool_plan,
     ),
-    _crear_herramienta(
-        "ejecutar",
-        (
-            "Ejecuta en segundo plano un plan ya aprobado por la persona. Solo "
-            "debe llamarse cuando la persona ha aprobado el plan; devuelve un id "
-            "de proceso que hay que consultar con estado_proceso."
+    Tool(
+        name="execute",
+        description=(
+            "Executes in the background a plan already approved by the "
+            "person. It should only be called after the person has approved "
+            "the plan; returns a process id that you must follow with "
+            "process_status."
         ),
-        schema(
+        input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
-                "run_id": _PROPIEDAD_RUN_ID,
+                "run_id": _RUN_ID_PROPERTY,
                 "orchestrator": ORCHESTRATOR_PROPERTY,
             },
             ["repo", "run_id"],
         ),
-        herramienta_ejecutar,
+        handler=tool_execute,
     ),
-    _crear_herramienta(
-        "estado_proceso",
-        (
-            "Consulta el estado de un proceso lanzado con planificar o ejecutar: "
-            "si ha terminado, su código de salida, el run_id detectado y las "
-            "últimas líneas de su registro."
+    Tool(
+        name="process_status",
+        description=(
+            "Returns the status of a process launched with plan or execute: "
+            "whether it has finished, its exit code, the detected run_id and "
+            "the last lines of its log."
         ),
-        schema(
+        input_schema=schema(
             {
-                "proceso": _PROPIEDAD_PROCESO,
-                "lineas": _PROPIEDAD_LINEAS,
+                "process": _PROCESS_PROPERTY,
+                "lines": _LINES_PROPERTY,
             },
-            ["proceso"],
+            ["process"],
         ),
-        herramienta_estado_proceso,
+        handler=tool_process_status,
     ),
-    _crear_herramienta(
-        "listar_ejecuciones",
-        (
-            "Lista las ejecuciones existentes en el repositorio, con su run_id, "
-            "petición, rama, progreso y resumen."
+    Tool(
+        name="list_runs",
+        description=(
+            "Lists the existing runs in the repository with their run_id, "
+            "request, branch, progress and summary."
         ),
-        schema({"repo": REPO_PROPERTY}, ["repo"]),
-        herramienta_listar_ejecuciones,
+        input_schema=schema({"repo": REPO_PROPERTY}, ["repo"]),
+        handler=tool_list_runs,
     ),
-    _crear_herramienta(
-        "leer_plan",
-        (
-            "Devuelve el contenido del plan (issues.md) de una ejecución ya "
-            "planificada."
+    Tool(
+        name="read_plan",
+        description=(
+            "Returns the plan (issues.md) of a run that has already been "
+            "planned."
         ),
-        schema(
+        input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
-                "run_id": _PROPIEDAD_RUN_ID,
+                "run_id": _RUN_ID_PROPERTY,
             },
             ["repo", "run_id"],
         ),
-        herramienta_leer_plan,
+        handler=tool_read_plan,
     ),
-    _crear_herramienta(
-        "leer_informe",
-        (
-            "Devuelve el informe (report.md) de una ejecución ya terminada."
+    Tool(
+        name="read_report",
+        description=(
+            "Returns the report (report.md) of a run that has already "
+            "finished."
         ),
-        schema(
+        input_schema=schema(
             {
                 "repo": REPO_PROPERTY,
-                "run_id": _PROPIEDAD_RUN_ID,
+                "run_id": _RUN_ID_PROPERTY,
             },
             ["repo", "run_id"],
         ),
-        herramienta_leer_informe,
+        handler=tool_read_report,
     ),
 ]
