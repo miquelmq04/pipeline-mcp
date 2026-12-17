@@ -47,6 +47,20 @@ class TestReadme(unittest.TestCase):
             with self.subTest(word=word):
                 self.assertIn(word, block)
 
+    def test_bundled_orchestrator(self):
+        self.assertNotIn("must be downloaded separately", self.text)
+        self.assertIn("is bundled with the package", self.text)
+        self.assertIn("claude mcp add pipeline -s user -- pipeline-mcp", self.text)
+        self.assertIn("claude mcp add pipeline -s user '--' pipeline-mcp", self.text)
+        self.assertIn("Catalan", self.text)
+        self.assertIn("## Registering it in your agent", self.text)
+        section = self.text[
+            self.text.index("## Registering it in your agent") : self.text.index(
+                "### Using another copy"
+            )
+        ]
+        self.assertNotIn("PIPELINE_ORCHESTRATOR", section)
+
 
 if __name__ == "__main__":
     unittest.main()

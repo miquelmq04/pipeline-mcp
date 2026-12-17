@@ -47,7 +47,7 @@ API keys go from a local masked window (`request_key`) straight to `.env` and ne
 - tkinter for `request_key` (on Linux you may need the `python3-tk` package).
 - git.
 - An MCP-compatible agent.
-- `orquestrador.py` from the pipeline-setup skill, which is not included in this package and must be downloaded separately.
+- `orquestrador.py` (from the pipeline-setup skill) is bundled with the package; you only need your own copy to use a different version.
 - For the planner: a Claude subscription with Claude Code installed and logged in, or an Anthropic API key in `PIPELINE_ANTHROPIC_KEY`. Always use `PIPELINE_ANTHROPIC_KEY` for Anthropic keys; never `ANTHROPIC_API_KEY`.
 - For the executor: a DeepSeek key or another OpenAI-compatible provider.
 
@@ -81,16 +81,18 @@ No `PYTHONPATH` is needed.
 
 ## Registering it in your agent
 
+The orchestrator is bundled with the package, so the simplest registration needs no extra settings.
+
 Claude Code:
 
 ```bash
-claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp
+claude mcp add pipeline -s user -- pipeline-mcp
 ```
 
 Note for Windows PowerShell 5.1: a bare `--` is swallowed, so quote it:
 
 ```powershell
-claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=C:/path/to/orquestrador.py '--' pipeline-mcp
+claude mcp add pipeline -s user '--' pipeline-mcp
 ```
 
 Codex, in `~/.codex/config.toml`:
@@ -98,16 +100,25 @@ Codex, in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.pipeline]
 command = "pipeline-mcp"
-env = { PIPELINE_ORCHESTRATOR = "/path/to/orquestrador.py" }
 ```
 
 Cursor, in `~/.cursor/mcp.json`:
 
 ```json
-{"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORCHESTRATOR": "/path/to/orquestrador.py"}}}}
+{"mcpServers": {"pipeline": {"command": "pipeline-mcp"}}}
 ```
 
-Instead of the environment variable, you can also use `pipeline-mcp --orchestrator /path/to/orquestrador.py` or `"orchestrator_path"` in `~/.pipeline-mcp.json`.
+### Using another copy of orquestrador.py
+
+By default pipeline-mcp uses the copy of `orquestrador.py` bundled with the package. To use a different copy, point `PIPELINE_ORCHESTRATOR` at it:
+
+```bash
+claude mcp add pipeline -s user -e PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp
+```
+
+In Codex add `env = { PIPELINE_ORCHESTRATOR = "/path/to/orquestrador.py" }` under `[mcp_servers.pipeline]`; in Cursor add `"env": {"PIPELINE_ORCHESTRATOR": "/path/to/orquestrador.py"}` next to `"command"`. You can also use `pipeline-mcp --orchestrator /path/to/orquestrador.py` or `"orchestrator_path"` in `~/.pipeline-mcp.json`. The order is: the `orchestrator` tool argument, `PIPELINE_ORCHESTRATOR`, `~/.pipeline-mcp.json`, then the bundled copy.
+
+Note: the bundled orchestrator's own messages (for example `Pla guardat a …` in the `plan` output) are in Catalan.
 
 ## Tools
 
