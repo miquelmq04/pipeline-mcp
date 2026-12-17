@@ -1,16 +1,17 @@
 # pipeline-mcp: MCP tools for the pipeline
 
 ## What it does
-An MCP server (Model Context Protocol) with the tools each person's agent (Claude Code, Codex, Cursor…) uses to set up and run the planner + executor pipeline (`orquestrador.py` from the pipeline-setup skill, downloaded separately) in any repository. The agent is the intermediary between the person and the system: it decides what to do and calls these tools, which work deterministically and are checked. There is no graphical interface.
+An MCP server (Model Context Protocol) with the tools each person's agent (Claude Code, Codex, Cursor…) uses to set up and run the planner + executor pipeline (`orquestrador.py` from the pipeline-setup skill, bundled in `pipeline_mcp/bundled/`) in any repository. The agent is the intermediary between the person and the system: it decides what to do and calls these tools, which work deterministically and are checked. There is no graphical interface.
 
 ## Structure
 - `pipeline_mcp/__init__.py`: defines `__version__`, the single source of the version (used by `protocol.py` and `__main__.py`).
 - `pipeline_mcp/core/`: holds logic without an interface, with tests: `requirements.py`, `models.py`, `config.py`, `environment.py` (`.env` and keys), `diagnostics.py` (doctor and `~/.pipeline-mcp.json` settings), `execution.py`, `state.py`; it is the base of the tools.
+- `pipeline_mcp/bundled/`: a bundled, unmodified copy of `orquestrador.py` from the pipeline-setup skill (plus an `__init__.py` so it is packaged). Never edit it by hand; to update it, replace it with a newer copy from the skill.
 - `pipeline_mcp/mcp/`: the MCP server.
   - `protocol.py`: JSON-RPC 2.0 over stdio, no dependencies, `Tool` and `ToolError`.
   - `tools.py`: `NAMES` and `all_tools()`, the registry that joins `tools_repo.TOOLS`, `tools_keys.TOOLS` and `tools_runs.TOOLS`.
   - `tools_repo.py`, `tools_keys.py`, `tools_runs.py`: the tools by area.
-  - `common.py`: shared schema helpers, `REPO_PROPERTY`, `ORCHESTRATOR_PROPERTY`, resolution of the orchestrator path.
+  - `common.py`: shared schema helpers, `REPO_PROPERTY`, `ORCHESTRATOR_PROPERTY`, resolution of the orchestrator path, and `BUNDLED_ORCHESTRATOR` (absolute path of the bundled copy).
   - `key_dialog.py`: the tkinter key window, run as a subprocess.
   - `__main__.py`: entry point: `py -m pipeline_mcp.mcp`, or the `pipeline-mcp` command once installed; accepts `--version`, `--help` and `--orchestrator PATH`, which sets `PIPELINE_ORCHESTRATOR`.
 - `tests/`: holds unittest tests (`test_*.py`); `tests/fake_orchestrator.py` imitates the real orchestrator so tests spend no tokens.
@@ -39,7 +40,7 @@ All receive `repo` when they need it and return a JSON dict. Descriptions are wr
 - `plan` / `execute`: launch `run --plan-only` / `execute <id>` in the background and return a process id at once; `process_status` says whether it finished, the exit code, the `run_id` and the last lines of output.
 - `list_runs`, `read_plan`, `read_report`.
 
-The path of `orquestrador.py` comes from the `PIPELINE_ORCHESTRATOR` variable or from `"orchestrator_path"` in `~/.pipeline-mcp.json`; the tools that use it also accept an `orchestrator` argument. The file name `orquestrador.py` and its Catalan output (`Pla guardat a …`) belong to the external skill and are not translated.
+The path of `orquestrador.py` is resolved in this order: the `orchestrator` argument of the tools that use it, the `PIPELINE_ORCHESTRATOR` variable (also set by `--orchestrator`), `"orchestrator_path"` in `~/.pipeline-mcp.json`, and finally the bundled copy `pipeline_mcp/bundled/orquestrador.py`. If an explicitly given path does not exist, a `ToolError` is raised (no silent fallback). The file name `orquestrador.py` and its Catalan output (`Pla guardat a …`) belong to the external skill and are not translated.
 
 ## Conventions
 - Python 3.13, standard library only. No dependencies added without agreement.
@@ -47,7 +48,7 @@ The path of `orquestrador.py` comes from the `PIPELINE_ORCHESTRATOR` variable or
 - API keys never go through the agent: no tool receives them as an argument or returns them; the only way to store them is `request_key`, which asks the person in a local window (tkinter, `show='•'`) launched as a subprocess and writes them to the root `.env` only if git ignores it; they are never shown, logged or stored anywhere else.
 - Never suggest the `ANTHROPIC_API_KEY` variable (for Anthropic use `PIPELINE_ANTHROPIC_KEY`).
 - `plan` always with `--plan-only`; never `--yes`, `--pr`, push or merge.
-- **Language: English.** The project language is English: tool names, functions, variables, messages, descriptions, comments, docstrings, tests and documentation are all in English (the only exceptions are `orquestrador.py` and its Catalan output).
+- **Language: English.** The project language is English: tool names, functions, variables, messages, descriptions, comments, docstrings, tests and documentation are all in English (the only exceptions are `orquestrador.py`, including the bundled copy, and its Catalan output).
 - Every new feature comes with its tests in `tests/`. The server tests talk to it over stdin/stdout as an MCP client would.
 
 ## Tests
