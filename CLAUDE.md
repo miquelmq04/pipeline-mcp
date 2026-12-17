@@ -8,15 +8,18 @@ hace de intermediario entre la persona y el sistema: decide qué hacer y llama a
 herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz gráfica.
 
 ## Estructura
+- `pipeline_mcp/__init__.py`: define `__version__`, la única fuente de la versión (la usa `protocolo.py`).
 - `pipeline_mcp/logica/`: lógica sin interfaz y con tests (requisitos, modelos, configuración,
   entorno y claves, diagnóstico, ejecución). Es la base de las herramientas.
 - `pipeline_mcp/mcp/`: el servidor MCP.
   - `protocolo.py`: JSON-RPC 2.0 por stdio, sin dependencias.
   - `herramientas.py`: registro de herramientas (nombre, descripción, inputSchema, función).
-  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp`.
+  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orquestrador RUTA` (fija `PIPELINE_ORQUESTRADOR`).
 - `tests/`: tests con unittest (`test_*.py`). `tests/orquestrador_falso.py` imita al
   orquestador real para probar sin gastar tokens.
 - `pipeline.json`: configuración del pipeline de este propio repositorio.
+- `pyproject.toml`: empaquetado con setuptools, sin dependencias; define la orden `pipeline-mcp` (`pipeline_mcp.mcp.__main__:main`) y solo empaqueta `pipeline_mcp*`, no `tests/`. La versión debe coincidir con `pipeline_mcp.__version__`.
+- `README.md`: instrucciones para personas de fuera (instalación con pipx/pip, registro en Claude Code, Codex y Cursor, y uso).
 
 ## Protocolo MCP (transporte stdio)
 - Un mensaje JSON-RPC 2.0 por línea en stdin y en stdout, en UTF-8. En stdout solo se
