@@ -25,7 +25,11 @@ Más adelante: lanzar `run --plan-only` / `execute <id>` y ver el informe.
 - Python 3.13, solo la biblioteca estándar (tkinter/ttk). No se añaden dependencias sin acordarlo.
 - La lógica no importa nada de tkinter: así se puede testear sin abrir ventanas.
 - Los procesos externos (git, orquestrador.py) con `subprocess` y lista de argumentos, nunca `shell=True` con texto del usuario.
-- Nunca se piden, muestran ni guardan claves de API: solo el nombre de la variable de entorno.
+- Claves de API: la única excepción a no tocarlas es el paso 5, que puede pedirlas en un campo
+  enmascarado y escribirlas en el `.env` de la raíz del repositorio, y solo si git ignora `.env`.
+  Nunca se muestran (ni las ya guardadas), ni se registran, ni se guardan en el estado, en
+  pipeline.json, en ~/.pipeline-wizard.json ni en ningún otro sitio. En el resto de la app solo
+  se usa el nombre de la variable.
 - Nunca se sugiere la variable ANTHROPIC_API_KEY (para Anthropic se usa PIPELINE_ANTHROPIC_KEY).
 - Interfaz, código y comentarios en español.
 - Cada funcionalidad nueva lleva sus tests en `tests/`.
