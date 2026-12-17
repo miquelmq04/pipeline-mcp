@@ -5,7 +5,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-principal = importlib.import_module("pipeline_mcp.mcp.__main__")
+main_module = importlib.import_module("pipeline_mcp.mcp.__main__")
 
 
 class TestMain(unittest.TestCase):
@@ -13,47 +13,47 @@ class TestMain(unittest.TestCase):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             with self.assertRaises(SystemExit) as cm:
-                principal.main(["--version"])
+                main_module.main(["--version"])
         self.assertIn(cm.exception.code, (0, None))
         self.assertEqual(buf.getvalue().strip(), "pipeline-mcp 0.1.0")
 
-    def test_help_en_espanol(self):
+    def test_help_in_english(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             with self.assertRaises(SystemExit) as cm:
-                principal.main(["--help"])
+                main_module.main(["--help"])
         self.assertIn(cm.exception.code, (0, None))
-        salida = buf.getvalue()
-        self.assertIn("PIPELINE_ORCHESTRATOR", salida)
-        self.assertIn("MCP", salida)
+        output = buf.getvalue()
+        self.assertIn("PIPELINE_ORCHESTRATOR", output)
+        self.assertIn("MCP", output)
 
-    def test_orquestrador_fija_variable(self):
+    def test_orchestrator_sets_variable(self):
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            principal, "serve"
-        ) as servir_falso, patch.object(
-            principal.sys, "stdin", io.StringIO()
-        ), patch.object(principal.sys, "stdout", io.StringIO()):
-            principal.main(["--orquestrador", "/ruta/orq.py"])
+            main_module, "serve"
+        ) as fake_serve, patch.object(
+            main_module.sys, "stdin", io.StringIO()
+        ), patch.object(main_module.sys, "stdout", io.StringIO()):
+            main_module.main(["--orchestrator", "/path/orq.py"])
             self.assertEqual(
-                os.environ["PIPELINE_ORCHESTRATOR"], "/ruta/orq.py"
+                os.environ["PIPELINE_ORCHESTRATOR"], "/path/orq.py"
             )
-        servir_falso.assert_called_once()
+        fake_serve.assert_called_once()
 
-    def test_sin_argumentos_llama_a_servir(self):
-        stdin_falso = io.StringIO()
-        stdout_falso = io.StringIO()
+    def test_without_arguments_calls_serve(self):
+        fake_stdin = io.StringIO()
+        fake_stdout = io.StringIO()
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            principal, "serve"
-        ) as servir_falso, patch.object(
-            principal.sys, "stdin", stdin_falso
-        ), patch.object(principal.sys, "stdout", stdout_falso):
-            principal.main([])
-        servir_falso.assert_called_once()
-        argumentos = servir_falso.call_args.args
-        self.assertIs(argumentos[0], stdin_falso)
-        self.assertIs(argumentos[1], stdout_falso)
-        self.assertIsInstance(argumentos[2], list)
-        self.assertEqual(len(argumentos[2]), 15)
+            main_module, "serve"
+        ) as fake_serve, patch.object(
+            main_module.sys, "stdin", fake_stdin
+        ), patch.object(main_module.sys, "stdout", fake_stdout):
+            main_module.main([])
+        fake_serve.assert_called_once()
+        args = fake_serve.call_args.args
+        self.assertIs(args[0], fake_stdin)
+        self.assertIs(args[1], fake_stdout)
+        self.assertIsInstance(args[2], list)
+        self.assertEqual(len(args[2]), 15)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@ import unittest
 
 
 class SmokeTest(unittest.TestCase):
-    """Test minimo para que la suite no este vacia (unittest devuelve 5 sin tests)."""
+    """Minimal test so the suite is not empty (unittest returns 5 with no tests)."""
 
-    def test_entorno(self):
+    def test_environment(self):
         self.assertTrue(True)
 
 

@@ -68,7 +68,7 @@ Cursor, en `~/.cursor/mcp.json`:
 {"mcpServers": {"pipeline": {"command": "pipeline-mcp", "env": {"PIPELINE_ORCHESTRATOR": "/ruta/a/orquestrador.py"}}}}
 ```
 
-En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orquestrador /ruta/a/orquestrador.py` o «orchestrator_path» en `~/.pipeline-mcp.json`.
+En lugar de la variable de entorno, también puedes usar `pipeline-mcp --orchestrator /ruta/a/orquestrador.py` o «orchestrator_path» en `~/.pipeline-mcp.json`.
 
 ## Herramientas
 

@@ -1,7 +1,7 @@
 from pipeline_mcp.mcp import tools_repo, tools_keys, tools_runs
 from pipeline_mcp.mcp.protocol import Tool
 
-NOMBRES = (
+NAMES = (
     "check_requirements",
     "create_initial_commit",
     "check_claude_session",
@@ -20,14 +20,13 @@ NOMBRES = (
 )
 
 
-def todas() -> list[Tool]:
-    lista = [
+def all_tools() -> list[Tool]:
+    tools = [
         *tools_repo.TOOLS,
         *tools_keys.TOOLS,
         *tools_runs.TOOLS,
     ]
-    nombres = [h.name for h in lista]
-    if len(set(nombres)) != len(nombres):
-        raise RuntimeError("Hay herramientas con el nombre repetido.")
-    return lista
-
+    names = [tool.name for tool in tools]
+    if len(set(names)) != len(names):
+        raise RuntimeError("There are tools with a duplicate name.")
+    return tools

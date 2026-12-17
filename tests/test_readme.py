@@ -1,30 +1,30 @@
 import unittest
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestReadme(unittest.TestCase):
     def setUp(self):
-        self.texto = (RAIZ / "README.md").read_text(encoding="utf-8")
+        self.text = (ROOT / "README.md").read_text(encoding="utf-8")
 
-    def test_contiene_herramientas(self):
-        from pipeline_mcp.mcp.tools import todas
+    def test_contains_tools(self):
+        from pipeline_mcp.mcp.tools import all_tools
 
-        for h in todas():
-            with self.subTest(herramienta=h.name):
-                self.assertIn(h.name, self.texto)
+        for tool in all_tools():
+            with self.subTest(tool=tool.name):
+                self.assertIn(tool.name, self.text)
 
-    def test_contiene_orden_y_variable(self):
-        self.assertIn("pipeline-mcp", self.texto)
-        self.assertIn("PIPELINE_ORCHESTRATOR", self.texto)
+    def test_contains_order_and_variable(self):
+        self.assertIn("pipeline-mcp", self.text)
+        self.assertIn("PIPELINE_ORCHESTRATOR", self.text)
 
-    def test_anthropic_api_key_solo_para_desaconsejar(self):
-        lineas = [l for l in self.texto.splitlines() if "ANTHROPIC_API_KEY" in l]
-        self.assertLessEqual(len(lineas), 1)
-        for l in lineas:
-            self.assertIn("nunca", l.lower())
-        self.assertLessEqual(self.texto.count("ANTHROPIC_API_KEY"), 1)
+    def test_anthropic_api_key_only_to_advise_against(self):
+        lines = [l for l in self.text.splitlines() if "ANTHROPIC_API_KEY" in l]
+        self.assertLessEqual(len(lines), 1)
+        for line in lines:
+            self.assertIn("nunca", line.lower())
+        self.assertLessEqual(self.text.count("ANTHROPIC_API_KEY"), 1)
 
 
 if __name__ == "__main__":

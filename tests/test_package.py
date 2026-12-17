@@ -1,19 +1,19 @@
 import unittest
 
 
-class PaqueteTest(unittest.TestCase):
-    def test_importa_paquetes(self):
+class PackageTest(unittest.TestCase):
+    def test_imports_packages(self):
         import pipeline_mcp
         import pipeline_mcp.core
 
         self.assertIsNotNone(pipeline_mcp.core)
 
-    def test_version_definida(self):
+    def test_version_defined(self):
         import pipeline_mcp
 
         self.assertEqual(pipeline_mcp.__version__, "0.1.0")
 
-    def test_protocolo_usa_version_del_paquete(self):
+    def test_protocol_uses_package_version(self):
         import pipeline_mcp
         from pipeline_mcp.mcp.protocol import SERVER_VERSION
 

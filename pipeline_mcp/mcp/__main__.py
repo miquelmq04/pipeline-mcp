@@ -4,60 +4,60 @@ import sys
 
 from pipeline_mcp import __version__
 from pipeline_mcp.mcp.common import ORCHESTRATOR_VARIABLE
-from pipeline_mcp.mcp.tools import todas
+from pipeline_mcp.mcp.tools import all_tools
 from pipeline_mcp.mcp.protocol import serve
 
-DESCRIPCION = (
-    "Servidor MCP del pipeline directora + ejecutora. Ofrece a tu agente "
-    "(Claude Code, Codex, Cursor…) las herramientas para configurar y ejecutar "
-    "orquestrador.py en cualquier repositorio. No se usa a mano: lo lanza el "
-    "agente MCP, que habla con él por stdin/stdout."
+DESCRIPTION = (
+    "MCP server for the planner + executor pipeline. It gives your agent "
+    "(Claude Code, Codex, Cursor…) the tools to configure and run "
+    "orquestrador.py in any repository. It is not used by hand: the MCP "
+    "agent starts it and talks to it over stdin/stdout."
 )
 
-EPILOGO = (
-    "La ruta de orquestrador.py se toma de la opción --orquestrador, de la "
-    "variable de entorno PIPELINE_ORCHESTRATOR o de «orchestrator_path» en "
+EPILOG = (
+    "The path of orquestrador.py is taken from the --orchestrator option, the "
+    "PIPELINE_ORCHESTRATOR environment variable or \"orchestrator_path\" in "
     "~/.pipeline-mcp.json.\n\n"
-    "Ejemplo de registro:\n"
+    "Registration example:\n"
     "  claude mcp add pipeline -s user "
-    "-e PIPELINE_ORCHESTRATOR=/ruta/a/orquestrador.py -- pipeline-mcp"
+    "-e PIPELINE_ORCHESTRATOR=/path/to/orquestrador.py -- pipeline-mcp"
 )
 
 
-def crear_parser() -> argparse.ArgumentParser:
+def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pipeline-mcp",
-        description=DESCRIPCION,
-        epilog=EPILOGO,
+        description=DESCRIPTION,
+        epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--version",
         action="version",
         version=f"pipeline-mcp {__version__}",
-        help="Muestra la versión y termina.",
+        help="Show the version and exit.",
     )
     parser.add_argument(
-        "--orquestrador",
-        metavar="RUTA",
-        help="Ruta de orquestrador.py; fija PIPELINE_ORCHESTRATOR para este servidor.",
+        "--orchestrator",
+        metavar="PATH",
+        help="Path of orquestrador.py; sets PIPELINE_ORCHESTRATOR for this server.",
     )
     return parser
 
 
-def _reconfigurar(flujo, **opciones) -> None:
-    if hasattr(flujo, "reconfigure"):
-        flujo.reconfigure(**opciones)
+def _reconfigure(stream, **options) -> None:
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(**options)
 
 
 def main(argv: list[str] | None = None) -> None:
-    argumentos = crear_parser().parse_args(argv)
-    if argumentos.orquestrador:
-        os.environ[ORCHESTRATOR_VARIABLE] = argumentos.orquestrador
-    _reconfigurar(sys.stdin, encoding="utf-8")
-    _reconfigurar(sys.stdout, encoding="utf-8", newline="\n")
-    _reconfigurar(sys.stderr, encoding="utf-8", errors="replace")
-    serve(sys.stdin, sys.stdout, todas())
+    args = create_parser().parse_args(argv)
+    if args.orchestrator:
+        os.environ[ORCHESTRATOR_VARIABLE] = args.orchestrator
+    _reconfigure(sys.stdin, encoding="utf-8")
+    _reconfigure(sys.stdout, encoding="utf-8", newline="\n")
+    _reconfigure(sys.stderr, encoding="utf-8", errors="replace")
+    serve(sys.stdin, sys.stdout, all_tools())
 
 
 if __name__ == "__main__":

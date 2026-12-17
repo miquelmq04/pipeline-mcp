@@ -14,7 +14,7 @@ herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz g
 - `pipeline_mcp/mcp/`: el servidor MCP.
   - `protocolo.py`: JSON-RPC 2.0 por stdio, sin dependencias.
   - `herramientas.py`: registro de herramientas (nombre, descripción, inputSchema, función).
-  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orquestrador RUTA` (fija `PIPELINE_ORCHESTRATOR`).
+  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orchestrator PATH` (fija `PIPELINE_ORCHESTRATOR`).
 - `tests/`: tests con unittest (`test_*.py`). `tests/orquestrador_falso.py` imita al
   orquestador real para probar sin gastar tokens.
 - `pipeline.json`: configuración del pipeline de este propio repositorio.
