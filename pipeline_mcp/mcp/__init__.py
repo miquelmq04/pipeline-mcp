@@ -1,1 +1,1 @@
-"""Servidor MCP del pipeline (JSON-RPC 2.0 por stdio)."""
+"""MCP server of the pipeline (JSON-RPC 2.0 over stdio)."""
