@@ -1,74 +1,55 @@
-# Prueba appDevIA: herramientas MCP del pipeline
+# pipeline-mcp: MCP tools for the pipeline
 
-## Qué hace
-Un servidor MCP (Model Context Protocol) con las herramientas que usa el agente de cada
-persona (Claude Code, Codex, Cursor…) para configurar y ejecutar el pipeline director +
-ejecutor (`orquestrador.py` de la skill pipeline-setup) en cualquier repositorio. El agente
-hace de intermediario entre la persona y el sistema: decide qué hacer y llama a estas
-herramientas, que lo hacen de forma determinista y comprobada. No hay interfaz gráfica.
+## What it does
+An MCP server (Model Context Protocol) with the tools each person's agent (Claude Code, Codex, Cursor…) uses to set up and run the planner + executor pipeline (`orquestrador.py` from the pipeline-setup skill, downloaded separately) in any repository. The agent is the intermediary between the person and the system: it decides what to do and calls these tools, which work deterministically and are checked. There is no graphical interface.
 
-## Estructura
-- `pipeline_mcp/__init__.py`: define `__version__`, la única fuente de la versión (la usa `protocolo.py`).
-- `pipeline_mcp/logica/`: lógica sin interfaz y con tests (requisitos, modelos, configuración,
-  entorno y claves, diagnóstico, ejecución). Es la base de las herramientas.
-- `pipeline_mcp/mcp/`: el servidor MCP.
-  - `protocolo.py`: JSON-RPC 2.0 por stdio, sin dependencias.
-  - `herramientas.py`: registro de herramientas (nombre, descripción, inputSchema, función).
-  - `__main__.py`: punto de entrada, `py -m pipeline_mcp.mcp` o la orden `pipeline-mcp` una vez instalado; acepta `--version`, `--help` y `--orchestrator PATH` (fija `PIPELINE_ORCHESTRATOR`).
-- `tests/`: tests con unittest (`test_*.py`). `tests/orquestrador_falso.py` imita al
-  orquestador real para probar sin gastar tokens.
-- `pipeline.json`: configuración del pipeline de este propio repositorio.
-- `pyproject.toml`: empaquetado con setuptools, sin dependencias; define la orden `pipeline-mcp` (`pipeline_mcp.mcp.__main__:main`) y solo empaqueta `pipeline_mcp*`, no `tests/`. La versión debe coincidir con `pipeline_mcp.__version__`.
-- `README.md`: instrucciones para personas de fuera (instalación con pipx/pip, registro en Claude Code, Codex y Cursor, y uso).
+## Structure
+- `pipeline_mcp/__init__.py`: defines `__version__`, the single source of the version (used by `protocol.py` and `__main__.py`).
+- `pipeline_mcp/core/`: holds logic without an interface, with tests: `requirements.py`, `models.py`, `config.py`, `environment.py` (`.env` and keys), `diagnostics.py` (doctor and `~/.pipeline-mcp.json` settings), `execution.py`, `state.py`; it is the base of the tools.
+- `pipeline_mcp/mcp/`: the MCP server.
+  - `protocol.py`: JSON-RPC 2.0 over stdio, no dependencies, `Tool` and `ToolError`.
+  - `tools.py`: `NAMES` and `all_tools()`, the registry that joins `tools_repo.TOOLS`, `tools_keys.TOOLS` and `tools_runs.TOOLS`.
+  - `tools_repo.py`, `tools_keys.py`, `tools_runs.py`: the tools by area.
+  - `common.py`: shared schema helpers, `REPO_PROPERTY`, `ORCHESTRATOR_PROPERTY`, resolution of the orchestrator path.
+  - `key_dialog.py`: the tkinter key window, run as a subprocess.
+  - `__main__.py`: entry point: `py -m pipeline_mcp.mcp`, or the `pipeline-mcp` command once installed; accepts `--version`, `--help` and `--orchestrator PATH`, which sets `PIPELINE_ORCHESTRATOR`.
+- `tests/`: holds unittest tests (`test_*.py`); `tests/fake_orchestrator.py` imitates the real orchestrator so tests spend no tokens.
+- `pipeline.json`: this repository's own pipeline config.
+- `pyproject.toml`: setuptools packaging (`setuptools>=77`, MIT license via SPDX string and `LICENSE`), no dependencies; defines the `pipeline-mcp` command (`pipeline_mcp.mcp.__main__:main`) and only packages `pipeline_mcp*`, not `tests/`; its version must match `pipeline_mcp.__version__`.
+- `README.md`: instructions for people outside the project (install with pipx/pip from https://github.com/miquelmq04/pipeline-mcp, registration in Claude Code, Codex and Cursor, usage).
+- `LICENSE`: MIT.
 
-## Protocolo MCP (transporte stdio)
-- Un mensaje JSON-RPC 2.0 por línea en stdin y en stdout, en UTF-8. En stdout solo se
-  escriben mensajes; cualquier registro va a stderr.
-- `initialize`: responde `{"protocolVersion": <la que pide el cliente, o "2025-06-18">,
-  "capabilities": {"tools": {}}, "serverInfo": {"name": "pipeline", "version": "0.1.0"}}`.
-- Las notificaciones (sin `id`, por ejemplo `notifications/initialized`) no se responden.
+## MCP protocol (stdio transport)
+- One JSON-RPC 2.0 message per line on stdin and stdout, in UTF-8, with only messages on stdout and any logging on stderr.
+- `initialize` replies `{"protocolVersion": <the client's, or "2025-06-18">, "capabilities": {"tools": {}}, "serverInfo": {"name": "pipeline", "version": <pipeline_mcp.__version__, currently "0.1.0">}}`.
+- Notifications (no `id`, for example `notifications/initialized`) get no reply.
 - `ping` → `{}`. `tools/list` → `{"tools": [{name, description, inputSchema}]}`.
-- `tools/call` con `{name, arguments}` → `{"content": [{"type": "text", "text": <JSON del
-  resultado>}]}`. Si la herramienta falla, la misma forma con `"isError": true` y un
-  mensaje claro en español. No es un error JSON-RPC.
-- Método desconocido → error -32601. JSON inválido → error -32700. Herramienta desconocida
-  o argumentos que faltan → resultado con `isError`.
+- `tools/call` with `{name, arguments}` → `{"content": [{"type": "text", "text": <result JSON>}]}`; on failure the same shape with `"isError": true` and a clear message in English; it is not a JSON-RPC error.
+- Unknown method → -32601; invalid JSON → -32700; unknown tool or missing arguments → result with `isError`.
 
-## Herramientas
-Todas reciben `repo` (ruta del repositorio) cuando lo necesitan y devuelven un dict JSON.
-Las descripciones se escriben para un agente: qué hace, cuándo usarla y qué devuelve.
-- `check_requirements`, `create_initial_commit`: Python, git, repo git y primer commit.
-- `check_claude_session`: `claude auth status` → solo `{"instalado", "sesion_iniciada",
-  "metodo"}`. Nunca devuelve el correo ni otros datos de la cuenta.
-- `detect_tests`, `write_config` (pipeline.json y, si no existe, CLAUDE.md;
-  no sobrescribe pipeline.json salvo con `sobrescribir: true`).
-- `keys_status`: qué variables hacen falta y si están definidas (sí/no, nunca valores).
-- `prepare_env`: añade .env a .gitignore si hace falta.
-- `request_key`: abre en el ordenador de la persona una ventana con un campo enmascarado
-  y escribe la clave en .env. Al agente solo le devuelve si se ha guardado.
+## Tools
+All receive `repo` when they need it and return a JSON dict. Descriptions are written for an agent (what it does, when to use it, what it returns).
+- `check_requirements`, `create_initial_commit`: Python, git, git repo and first commit.
+- `check_claude_session`: `claude auth status` → only `{"installed", "logged_in", "method"}`. It never returns the email or other account data.
+- `detect_tests`, `write_config` (pipeline.json and, if missing, CLAUDE.md; does not overwrite pipeline.json unless `overwrite: true`).
+- `keys_status`: which variables are needed and whether they are defined (yes/no, never values).
+- `prepare_env`: adds .env to .gitignore if needed.
+- `request_key`: opens on the person's computer a window with a masked field and writes the key to .env; it only tells the agent whether it was saved.
 - `diagnose`: `orquestrador.py doctor`.
-- `plan` / `execute`: lanzan `run --plan-only` / `execute <id>` en segundo plano y
-  devuelven enseguida un identificador de proceso. `process_status` dice si ha terminado,
-  el código de salida, el `run_id` y las últimas líneas de la salida.
+- `plan` / `execute`: launch `run --plan-only` / `execute <id>` in the background and return a process id at once; `process_status` says whether it finished, the exit code, the `run_id` and the last lines of output.
 - `list_runs`, `read_plan`, `read_report`.
-- La ruta de `orquestrador.py` sale de la variable `PIPELINE_ORCHESTRATOR` o de
-  `~/.pipeline-mcp.json`; las herramientas que la usan también aceptan `orquestrador`.
 
-## Convenciones
-- Python 3.13, solo la biblioteca estándar. No se añaden dependencias sin acordarlo.
-- Los procesos externos (git, claude, orquestrador.py) con `subprocess` y lista de
-  argumentos, nunca `shell=True`.
-- Claves de API: nunca pasan por el agente. Ninguna herramienta las recibe como argumento
-  ni las devuelve. La única forma de guardarlas es `request_key`, que las pide a la persona
-  en una ventana local (tkinter, `show='•'`) lanzada como subproceso, y las escribe en el
-  `.env` de la raíz solo si git lo ignora. Nunca se muestran, registran ni guardan en otro
-  sitio.
-- Nunca se sugiere la variable ANTHROPIC_API_KEY (para Anthropic se usa PIPELINE_ANTHROPIC_KEY).
-- `plan` siempre con `--plan-only`; nunca `--yes`, `--pr`, push ni merge.
-- **Idioma: inglés.** El proyecto se está traduciendo del español al inglés: todo lo nuevo o modificado (nombres de herramientas, funciones, variables, mensajes, descripciones, comentarios, docstrings, tests y documentación) va en inglés. Los nombres de archivo ya están en inglés (`pipeline_mcp/core/`, `pipeline_mcp/mcp/tools_*.py`, `tests/test_*.py`).
-- Cada funcionalidad nueva lleva sus tests en `tests/`. Los tests del servidor hablan con
-  él por stdin/stdout como lo haría un cliente MCP.
+The path of `orquestrador.py` comes from the `PIPELINE_ORCHESTRATOR` variable or from `"orchestrator_path"` in `~/.pipeline-mcp.json`; the tools that use it also accept an `orchestrator` argument. The file name `orquestrador.py` and its Catalan output (`Pla guardat a …`) belong to the external skill and are not translated.
+
+## Conventions
+- Python 3.13, standard library only. No dependencies added without agreement.
+- External processes (git, claude, orquestrador.py) run with `subprocess` and an argument list, never `shell=True`.
+- API keys never go through the agent: no tool receives them as an argument or returns them; the only way to store them is `request_key`, which asks the person in a local window (tkinter, `show='•'`) launched as a subprocess and writes them to the root `.env` only if git ignores it; they are never shown, logged or stored anywhere else.
+- Never suggest the `ANTHROPIC_API_KEY` variable (for Anthropic use `PIPELINE_ANTHROPIC_KEY`).
+- `plan` always with `--plan-only`; never `--yes`, `--pr`, push or merge.
+- **Language: English.** The project language is English: tool names, functions, variables, messages, descriptions, comments, docstrings, tests and documentation are all in English (the only exceptions are `orquestrador.py` and its Catalan output).
+- Every new feature comes with its tests in `tests/`. The server tests talk to it over stdin/stdout as an MCP client would.
 
 ## Tests
 py -m unittest -q
-(En esta máquina `python` apunta a la Microsoft Store: usa siempre `py`.)
+(On this machine `python` points to the Microsoft Store: always use `py`.)
