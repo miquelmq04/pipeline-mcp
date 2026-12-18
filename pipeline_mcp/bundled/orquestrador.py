@@ -78,6 +78,8 @@ SECRET_PATTERNS = [
     r"(^|/)credentials",
     r"\.p12$",
 ]
+# Plantilles sense secrets que es pugen al repositori (.env.example, .env.deploy.example...).
+ENV_TEMPLATE_SUFFIXES = (".example", ".sample", ".template")
 PROTECTED_DIRS = {".git", ".pipeline"}
 
 
@@ -477,9 +479,10 @@ class Repo:
             exclude.write_text(cur + ("\n" if cur and not cur.endswith("\n") else "") + ".pipeline/\n", encoding="utf-8")
 
     def check_env_ignored(self) -> None:
-        """Si hi ha .env i git no l'ignora, un 'git add -A' el pujaria. Ho evitem."""
+        """Si hi ha .env i git no l'ignora, un 'git add -A' el pujaria. Ho evitem.
+        Les plantilles (.env.example, .env.sample, .env.template) no porten secrets i es poden pujar."""
         for name in os.listdir(self.root):
-            if re.match(r"\.env($|\.)", name):
+            if re.match(r"\.env($|\.)", name) and not name.lower().endswith(ENV_TEMPLATE_SUFFIXES):
                 p = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.root)
                 if p.returncode != 0:
                     raise PipelineError(
