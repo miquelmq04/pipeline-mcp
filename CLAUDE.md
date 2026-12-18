@@ -17,6 +17,7 @@ An MCP server (Model Context Protocol) with the tools each person's agent (Claud
   - `__main__.py`: entry point: `py -m pipeline_mcp.mcp`, or the `pipeline-mcp` command once installed; accepts `--version`, `--help` and `--orchestrator PATH`, which sets `PIPELINE_ORCHESTRATOR`.
 - `tests/`: holds unittest tests (`test_*.py`); `tests/fake_orchestrator.py` imitates the real orchestrator so tests spend no tokens.
 - `pipeline.json`: this repository's own pipeline config.
+- `.claude/settings.json`: Claude Code project settings: permissions (tests and read-only git allowed, `git push` asks, `.env` reads and edits to the bundled orchestrator denied) and a Stop hook (`.claude/hooks/stop_tests.py`) that blocks finishing a turn while `py -m unittest -q` fails.
 - `pyproject.toml`: setuptools packaging (`setuptools>=77`, MIT license via SPDX string and `LICENSE`), no dependencies; defines the `pipeline-mcp` command (`pipeline_mcp.mcp.__main__:main`) and only packages `pipeline_mcp*`, not `tests/`; its version must match `pipeline_mcp.__version__`.
 - `README.md`: instructions for people outside the project (install with pipx/pip from https://github.com/miquelmq04/pipeline-mcp, registration in Claude Code, Codex and Cursor, usage).
 - `LICENSE`: MIT.
